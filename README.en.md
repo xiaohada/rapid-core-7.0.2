@@ -1,0 +1,125 @@
+# rapid-core 7.0.2
+
+Xsql dynamic SQL and JDBC toolkit for JDK 21 / Spring Boot 4 / Jakarta EE.
+
+All SQL values are bound through parameters; table, column and sort identifiers are checked against whitelists. Legacy high-risk components (SSRF, session deserialization, database-backed template loading) have been removed from both source and jar.
+
+## Requirements
+
+| Item | Value |
+|---|---|
+| JDK | 21+ |
+| Spring Boot | 4.x (host provides `spring-core`, `spring-beans`, `spring-context`, `spring-jdbc`) |
+| JPA annotations | `jakarta.persistence-api` (`@Table`, `@Column`, ...) |
+| Other provided | `commons-lang3`, `commons-beanutils:1.9.4`, `jakarta.validation-api`, `slf4j-api` |
+| Databases | MySQL by default; dialects for PostgreSQL, Oracle, SQL Server, DB2, Derby, H2, HSQLDB, Sybase |
+
+```xml
+<dependency>
+    <groupId>com.googlecode.rapid-framework</groupId>
+    <artifactId>rapid-core</artifactId>
+    <version>7.0.2</version>
+</dependency>
+```
+
+## Quick start
+
+### Named-parameter engine (`NamedParameterJdbcTemplate`)
+
+```java
+String template = """
+    SELECT id, code, name FROM wms_item WHERE del_flag = '0'
+    /~ AND warehouse_id = {S_warehouseId} ~/
+    /~ AND name LIKE {LK_name} ~/
+    /~ AND id IN ({IN_ids}) ~/
+    ORDER BY [sortColumns]
+    """;
+
+Map<String, Object> filters = SqlBuildUtils.filtersOf(
+        "S_warehouseId", 3,
+        "LK_name", "bolt",
+        "IN_ids", List.of(101, 102, 103),
+        "sortColumns", "code asc");
+
+RapidXsqlBuilder.FilterResult fr = new RapidXsqlBuilder().generate(template, filters);
+List<Map<String, Object>> rows = namedJdbc.queryForList(
+        fr.xsql(), new MapSqlParameterSource(fr.acceptedFilters()));
+```
+
+- `/~ ... ~/` blocks are included only when all referenced `{param}` values are non-empty.
+- `{param}` becomes `:param` in the bind map. Optional conditions must stay inside `/~ ... ~/`; a missing parameter outside a block throws `XsqlException`.
+- `[sortColumns]` is replaced after sanitization; default is `id desc`.
+- `RapidXsqlBuilder.wrapCount(template)` removes ORDER BY / LIMIT and wraps the fragment in `SELECT COUNT(*) FROM (...) __cnt`.
+
+### Template registry engine (`JdbcTemplate`, `?` binders)
+
+```java
+XSqlTemplate tpl = XSqlTemplate.of("wms_item", "Item")
+        .select("t.id, t.code, t.name")
+        .from("wms_item t WHERE t.del_flag = '0' /~ AND t.name LIKE {LK_name} ~/")
+        .baseMinimal("t.id", "t.create_time")
+        .sort("id", "t.id")
+        .sort("code", "t.code")
+        .filters("LK_name")
+        .orderBy("t.id DESC")
+        .build();
+
+XSqlBuilder.Result r = XSqlBuilder.page(tpl, Map.of("LK_name", "bolt", "start", 0, "limit", 20));
+List<Map<String, Object>> rows = jdbc.queryForList(r.sql(), r.args().toArray())
+        .stream().map(XSqlBatchLinker::toCamelKeys).toList();
+```
+
+Unregistered filter keys, sort fields and links are ignored or rejected. `limit` is capped at 500; batch link parent keys are capped at `XSqlBuilder.maxLinkIds()` (500).
+
+### Entity facade
+
+```java
+EntitySql es = EntitySql.of(AgvUnit.class);
+namedJdbc.update(es.insertSelective(unit).sql(), es.insertSelective(unit).params());
+XSqlAutoQuery.Result page = es.page(Map.of("LK_unitSn", "CTU", "limit", 20));
+```
+
+Supported JPA annotations: `@Table`, `@Entity`, `@Id`, `@GeneratedValue`, `@Column`, `@Transient`, `@Version`, `@Lob`, `@Enumerated`, `@JoinColumn` (scalar FK column only).
+
+## Filter prefixes
+
+Prefixes are case-insensitive (`in_ids` equals `IN_ids`).
+
+| Prefix | Meaning |
+|---|---|
+| `S_` | equality |
+| `LK_` / `LIKE_` | `%value%` with `%`, `_`, `\` escaped |
+| `LLK_` / `RLK_` | `%value` / `value%` |
+| `IN_` / `NOTIN_` | collection, default limit 10000 items |
+| `BETWEEN_` | range, expanded to `_start` / `_end` |
+| `GT_` / `GTE_` / `LT_` / `LTE_` / `NE_` | comparison |
+| `NULL_` / `NOTNULL_` | explicit null check (`1/true/yes/on`) |
+| `REGEXP_` | regex (not for untrusted input) |
+
+Control keys: `start`, `limit`, `sortColumns` / `sort_columns`, `orderName`, `order`, `link_*`.
+
+## Security
+
+| Area | Measure |
+|---|---|
+| Value injection | All `{param}` become `:param` or `?`; missing required parameters fail fast |
+| Sort injection | `sanitizeSort` and whitelist resolvers accept only valid column expressions |
+| Identifier injection | Table, column and alias names validated before entering SQL |
+| Wildcard injection | `LK_` family escapes `%`, `_` and `\` |
+| Resource limits | `IN` 10000 items, `limit` 500, batch links 500 parents, configurable LOB caps |
+| Soft delete | `EntitySql.page` includes `del_flag = '0'` in both data and COUNT SQL |
+| Legacy surface | `HttpInclude`, `JdbcSessionStore`, `DataSourceTemplateLoader`, Velocity pipeline, cache AOP and MyBatis plugin removed |
+
+## Build
+
+```bash
+mvn clean install
+```
+
+20 offline unit tests, no database required. Produces `rapid-core-7.0.2.jar` and `rapid-core-7.0.2-sources.jar`.
+
+See [PRODUCTION_GUIDE.md](docs/PRODUCTION_GUIDE.md) for the full API guide and [README.md](README.md) for the Chinese version.
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE).
