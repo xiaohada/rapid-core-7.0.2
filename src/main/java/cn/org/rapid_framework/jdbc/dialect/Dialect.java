@@ -112,6 +112,14 @@ public class Dialect {
 	}
 
 	/**
+	 * LIKE predicate with a portable {@code ESCAPE '\'} so {@link cn.org.rapid_framework.xsql.RapidXsqlBuilder#escapeLike}
+	 * backslash escaping works on MySQL, PostgreSQL, H2, Oracle, SQL Server, and domestic PG-family engines.
+	 */
+	public String likeMatch(String columnExpr, String patternExpr) {
+		return columnExpr + " LIKE " + patternExpr + " ESCAPE '\\'";
+	}
+
+	/**
 	 * Boolean regex predicate. {@code patternExpr} is a bind placeholder ({@code ?} / {@code :name} / {@code {name}}).
 	 * Default: POSIX {@code column ~ pattern} (PostgreSQL family).
 	 */

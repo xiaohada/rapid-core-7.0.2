@@ -67,6 +67,8 @@ mvn clean install
 
 **REGEXP_:** `Dialect.regexpMatch` — MySQL family `REGEXP`, PG/金仓/高斯 `~`, Oracle/达梦/DB2/SQL Server `REGEXP_LIKE`, HSQLDB `REGEXP_MATCHES`. Derby/Sybase emit `REGEXP_LIKE` (register a UDF if needed).
 
+**LIKE:** `Dialect.likeMatch` appends `ESCAPE '\'` so `RapidXsqlBuilder.escapeLike` is portable; hand RapidQueries templates should include `ESCAPE '\'` next to `LIKE {LK_…}`.
+
 **Soft-delete:** numeric `0` active / `2` deleted (no quoted strings).
 
 **CRUD generator:** removed. Host apps own INSERT/UPDATE/physical DELETE.

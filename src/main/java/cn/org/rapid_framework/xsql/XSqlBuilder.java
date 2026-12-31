@@ -222,15 +222,15 @@ public final class XSqlBuilder {
         switch (prefix) {
             case "LK", "LIKE" -> {
                 args.add("%" + RapidXsqlBuilder.escapeLike(String.valueOf(v)) + "%");
-                out.append('?');
+                out.append("? ESCAPE '\\'");
             }
             case "LLK" -> {
                 args.add("%" + RapidXsqlBuilder.escapeLike(String.valueOf(v)));
-                out.append('?');
+                out.append("? ESCAPE '\\'");
             }
             case "RLK" -> {
                 args.add(RapidXsqlBuilder.escapeLike(String.valueOf(v)) + "%");
-                out.append('?');
+                out.append("? ESCAPE '\\'");
             }
             case "REGEXP" -> {
                 args.add(v);

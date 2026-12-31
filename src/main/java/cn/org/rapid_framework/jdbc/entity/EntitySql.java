@@ -135,7 +135,7 @@ public final class EntitySql {
 			String q = a + "." + c.getSqlName();
 			sb.append("/~ AND ").append(q).append(" = {S_").append(prop).append("} ~/\n");
 			if (isLikeFriendly(c)) {
-				sb.append("/~ AND ").append(q).append(" LIKE {LK_").append(prop).append("} ~/\n");
+				sb.append("/~ AND ").append(dialect.likeMatch(q, "{LK_" + prop + "}")).append(" ~/\n");
 			}
 			sb.append("/~ AND ").append(q).append(" IN ({IN_").append(prop).append("}) ~/\n");
 			if (isLikeFriendly(c)) {

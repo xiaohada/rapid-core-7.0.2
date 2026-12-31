@@ -366,8 +366,9 @@ public final class SqlBuildUtils {
 		String ph = "{" + key + "}";
 		switch (prefix) {
 		case "S" -> sql.append("/~ and ").append(qcol).append(" = ").append(ph).append(" ~/");
-		case "LK", "LIKE" -> sql.append("/~ and ").append(qcol).append(" LIKE ").append(ph).append(" ~/");
-		case "LLK", "RLK" -> sql.append("/~ and ").append(qcol).append(" LIKE ").append(ph).append(" ~/");
+		case "LK", "LIKE", "LLK", "RLK" -> sql.append("/~ and ")
+				.append(cn.org.rapid_framework.jdbc.dialect.Dialects.current().likeMatch(qcol, ph))
+				.append(" ~/");
 		case "GT" -> sql.append("/~ and ").append(qcol).append(" > ").append(ph).append(" ~/");
 		case "GTE" -> sql.append("/~ and ").append(qcol).append(" >= ").append(ph).append(" ~/");
 		case "LT" -> sql.append("/~ and ").append(qcol).append(" < ").append(ph).append(" ~/");
@@ -424,21 +425,24 @@ public final class SqlBuildUtils {
 				if (RapidXsqlBuilder.isEmpty(val)) {
 					continue;
 				}
-				sql.append(" AND ").append(qcol).append(" LIKE ?");
+				sql.append(" AND ").append(
+						cn.org.rapid_framework.jdbc.dialect.Dialects.current().likeMatch(qcol, "?"));
 				args.add("%" + RapidXsqlBuilder.escapeLike(String.valueOf(val)) + "%");
 			}
 			case "LLK" -> {
 				if (RapidXsqlBuilder.isEmpty(val)) {
 					continue;
 				}
-				sql.append(" AND ").append(qcol).append(" LIKE ?");
+				sql.append(" AND ").append(
+						cn.org.rapid_framework.jdbc.dialect.Dialects.current().likeMatch(qcol, "?"));
 				args.add("%" + RapidXsqlBuilder.escapeLike(String.valueOf(val)));
 			}
 			case "RLK" -> {
 				if (RapidXsqlBuilder.isEmpty(val)) {
 					continue;
 				}
-				sql.append(" AND ").append(qcol).append(" LIKE ?");
+				sql.append(" AND ").append(
+						cn.org.rapid_framework.jdbc.dialect.Dialects.current().likeMatch(qcol, "?"));
 				args.add(RapidXsqlBuilder.escapeLike(String.valueOf(val)) + "%");
 			}
 			case "GT" -> appendCmp(sql, args, qcol, ">", val);
