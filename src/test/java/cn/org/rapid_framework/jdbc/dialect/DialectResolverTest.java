@@ -17,6 +17,13 @@ class DialectResolverTest {
 		Assertions.assertInstanceOf(SQLServer2005Dialect.class, DialectResolver.fromName("sqlserver2008"));
 		Assertions.assertInstanceOf(HSQL2Dialect.class, DialectResolver.fromName("hsqldb"));
 		Assertions.assertInstanceOf(HSQLDialect.class, DialectResolver.fromName("hsql_legacy"));
+		Assertions.assertInstanceOf(OceanBaseMySQLDialect.class, DialectResolver.fromName("oceanbase"));
+		Assertions.assertInstanceOf(OceanBaseOracleDialect.class, DialectResolver.fromName("oceanbase_oracle"));
+		Assertions.assertInstanceOf(KingbaseDialect.class, DialectResolver.fromName("kingbase"));
+		Assertions.assertInstanceOf(KingbaseDialect.class, DialectResolver.fromName("jincang"));
+		Assertions.assertInstanceOf(GaussDBDialect.class, DialectResolver.fromName("gaussdb"));
+		Assertions.assertInstanceOf(OpenGaussDialect.class, DialectResolver.fromName("opengauss"));
+		Assertions.assertInstanceOf(GaussDBMySQLDialect.class, DialectResolver.fromName("gaussdb_mysql"));
 	}
 
 	@Test
@@ -41,6 +48,22 @@ class DialectResolverTest {
 		Assertions.assertInstanceOf(HSQL2Dialect.class, DialectResolver.fromProduct("HSQL Database Engine", 2, 7));
 		Assertions.assertInstanceOf(DB2Dialect.class, DialectResolver.fromProduct("DB2/LINUXX8664", 10, 5));
 		Assertions.assertInstanceOf(DB2V11Dialect.class, DialectResolver.fromProduct("DB2/LINUXX8664", 11, 5));
+	}
+
+	@Test
+	void fromProduct_chinaDomestic() {
+		Assertions.assertInstanceOf(OceanBaseMySQLDialect.class,
+				DialectResolver.fromProduct("OceanBase", 4, 2, "jdbc:oceanbase://127.0.0.1:2881/test", "OceanBase Connector/J"));
+		Assertions.assertInstanceOf(OceanBaseOracleDialect.class,
+				DialectResolver.fromProduct("OceanBase", 4, 2, "jdbc:oceanbase:oracle://127.0.0.1:2881/orcl", "OceanBase Connector/J"));
+		Assertions.assertInstanceOf(KingbaseDialect.class,
+				DialectResolver.fromProduct("KingbaseES", 8, 6));
+		Assertions.assertInstanceOf(GaussDBDialect.class,
+				DialectResolver.fromProduct("GaussDB", 5, 0));
+		Assertions.assertInstanceOf(OpenGaussDialect.class,
+				DialectResolver.fromProduct("openGauss", 5, 0));
+		Assertions.assertInstanceOf(GaussDBMySQLDialect.class,
+				DialectResolver.fromProduct("GaussDB", 8, 0, "jdbc:gaussdb:mysql://127.0.0.1:3306/db", "GaussDB JDBC Driver"));
 	}
 
 	@Test

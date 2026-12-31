@@ -12,7 +12,7 @@ All SQL values are bound through parameters; table, column and sort identifiers 
 | Spring Boot | 4.x (host provides `spring-core`, `spring-beans`, `spring-context`, `spring-jdbc`) |
 | JPA annotations | `jakarta.persistence-api` (`@Table`, `@Column`, ...) |
 | Other provided | `commons-lang3`, `commons-beanutils:1.9.4`, `jakarta.validation-api`, `slf4j-api` |
-| Databases | Versioned dialects: MySQL 5.7 / 8, MariaDB, PostgreSQL, Oracle 11g / 12c+, SQL Server legacy/2005/2012+, DB2 classic/11+, H2, HSQLDB 1.x/2.x, Derby, Sybase |
+| Databases | MySQL 5.7/8, MariaDB, PostgreSQL, Oracle 11g/12c+, SQL Server, DB2, H2, HSQLDB, Derby, Sybase; China: OceanBase (MySQL/Oracle mode), KingbaseES, GaussDB/openGauss |
 
 ```xml
 <dependency>
@@ -38,14 +38,14 @@ On Boot 4, `Dialect` + `RapidQueries` are auto-configured when a `NamedParameter
 
 ```yaml
 # optional — pin a versioned dialect; blank = auto-detect from DataSource metadata
-rapid.jdbc.dialect: mysql8   # mysql57 | mysql8 | mariadb | postgresql | oracle11g | oracle12c | sqlserver2012 | ...
+rapid.jdbc.dialect: mysql8   # also: oceanbase | oceanbase_oracle | kingbase | gaussdb | opengauss | gaussdb_mysql | ...
 ```
 
 Plain Spring: `@Import(cn.org.rapid_framework.spring.RapidCoreConfiguration.class)`
 
 ```java
-RapidQueries.of(namedJdbc, DialectResolver.fromName("mysql57"));
-EntityDao.of(namedJdbc, User.class, new PostgreSQLDialect());
+RapidQueries.of(namedJdbc, DialectResolver.fromName("kingbase"));
+EntityDao.of(namedJdbc, User.class, new OceanBaseMySQLDialect());
 ```
 
 ### Dialect matrix (pagination)
@@ -54,6 +54,11 @@ EntityDao.of(namedJdbc, User.class, new PostgreSQLDialect());
 |---|---|---|
 | `mysql57` / MariaDB | `LIMIT offset,count` | `` ` `` |
 | `mysql8` (default) | `LIMIT count OFFSET offset` | `` ` `` |
+| `oceanbase` (MySQL mode) | `LIMIT count OFFSET offset` | `` ` `` |
+| `oceanbase_oracle` | `OFFSET/FETCH` | `"` |
+| `kingbase` (金仓) | `LIMIT/OFFSET` | `"` |
+| `gaussdb` / `opengauss` | `LIMIT/OFFSET` | `"` |
+| `gaussdb_mysql` | `LIMIT/OFFSET` | `` ` `` |
 | PostgreSQL / H2 / HSQLDB 2 | `LIMIT count OFFSET offset` | `"` |
 | Oracle 11g | ROWNUM wrap | `"` |
 | Oracle 12c+ | `OFFSET/FETCH` | `"` |
@@ -63,7 +68,7 @@ EntityDao.of(namedJdbc, User.class, new PostgreSQLDialect());
 | DB2 11+ / Derby | `OFFSET/FETCH` | `"` |
 | DB2 classic / HSQLDB 1.x | rownumber / SELECT LIMIT | `"` |
 
-Same product, different versions are **not** interchangeable (e.g. MySQL 5.7 comma-LIMIT vs MySQL 8 OFFSET form). Auto-detect uses JDBC major version.
+Same product, different versions/modes are **not** interchangeable (MySQL 5.7 vs 8; OceanBase MySQL vs Oracle mode). Auto-detect uses JDBC product name, major version, and URL hints.
 
 ## Quick start
 

@@ -80,4 +80,18 @@ class DialectPagingTest {
 		Assertions.assertEquals("\"name\"", new PostgreSQLDialect().quote("name"));
 		Assertions.assertEquals("[name]", new SQLServer2012Dialect().quote("name"));
 	}
+
+	@Test
+	void chinaDomestic_pagination() {
+		Assertions.assertTrue(new OceanBaseMySQLDialect().getLimitString(SQL, 10, 20)
+				.endsWith("LIMIT 20 OFFSET 10"));
+		Assertions.assertTrue(new OceanBaseOracleDialect().getLimitString(SQL, 10, 20)
+				.contains("OFFSET") && new OceanBaseOracleDialect().getLimitString(SQL, 10, 20).contains("FETCH"));
+		Assertions.assertTrue(new KingbaseDialect().getLimitString(SQL, 5, 10).endsWith("LIMIT 10 OFFSET 5"));
+		Assertions.assertTrue(new GaussDBDialect().getLimitString(SQL, 5, 10).endsWith("LIMIT 10 OFFSET 5"));
+		Assertions.assertTrue(new OpenGaussDialect().getLimitString(SQL, 5, 10).endsWith("LIMIT 10 OFFSET 5"));
+		Assertions.assertEquals('`', new OceanBaseMySQLDialect().openQuote());
+		Assertions.assertEquals('"', new KingbaseDialect().openQuote());
+		Assertions.assertEquals('"', new GaussDBDialect().openQuote());
+	}
 }

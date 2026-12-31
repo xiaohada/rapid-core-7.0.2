@@ -8,15 +8,18 @@ import java.util.Locale;
 import java.util.Objects;
 
 /**
- * Resolves a {@link Dialect} from an explicit name or JDBC metadata (product + major version).
+ * Resolves a {@link Dialect} from an explicit name or JDBC metadata (product + major version + URL hints).
  * <p>
- * Version mapping highlights:
+ * Version / product mapping highlights:
  * <ul>
  *   <li>MySQL major &lt; 8 → {@link MySQL57Dialect}; ≥ 8 → {@link MySQL8Dialect}</li>
  *   <li>Oracle major &lt; 12 → {@link OracleDialect}; ≥ 12 → {@link Oracle12cDialect}</li>
  *   <li>SQL Server major &lt; 9 → legacy TOP; 9–10 → 2005 ROW_NUMBER; ≥ 11 → 2012 OFFSET/FETCH</li>
  *   <li>HSQLDB major &lt; 2 → legacy SELECT LIMIT; ≥ 2 → trailing LIMIT/OFFSET</li>
  *   <li>DB2 major ≥ 11 → OFFSET/FETCH; else rownumber wrap</li>
+ *   <li>OceanBase → MySQL mode by default; Oracle mode when URL/driver hints say so</li>
+ *   <li>KingbaseES → PostgreSQL-compatible {@link KingbaseDialect}</li>
+ *   <li>GaussDB / openGauss → {@link GaussDBDialect}; GaussDB-for-MySQL → {@link GaussDBMySQLDialect}</li>
  * </ul>
  */
 public final class DialectResolver {
@@ -49,8 +52,15 @@ public final class DialectResolver {
 			case "db2v11", "db2_11" -> new DB2V11Dialect();
 			case "derby" -> new DerbyDialect();
 			case "sybase", "ase" -> new SybaseDialect();
+			// China domestic
+			case "oceanbase", "ocean_base", "ob", "oceanbase_mysql", "ob_mysql" -> new OceanBaseMySQLDialect();
+			case "oceanbase_oracle", "ob_oracle", "oceanbase_ora" -> new OceanBaseOracleDialect();
+			case "kingbase", "kingbasees", "kingbase_es", "jincang", "kb" -> new KingbaseDialect();
+			case "gaussdb", "gauss", "huawei_gauss", "huawei_gaussdb" -> new GaussDBDialect();
+			case "opengauss", "open_gauss" -> new OpenGaussDialect();
+			case "gaussdb_mysql", "gauss_mysql", "gaussdb_for_mysql" -> new GaussDBMySQLDialect();
 			default -> throw new IllegalArgumentException(
-					"Unknown dialect '" + name + "'. Use e.g. mysql57, mysql8, mariadb, postgresql, oracle12c, sqlserver2012, h2, hsqldb2, db2, derby");
+					"Unknown dialect '" + name + "'. Use e.g. mysql8, oceanbase, oceanbase_oracle, kingbase, gaussdb, opengauss, gaussdb_mysql, postgresql, oracle12c, sqlserver2012");
 		};
 	}
 
@@ -68,16 +78,56 @@ public final class DialectResolver {
 		String product = meta.getDatabaseProductName();
 		int major = meta.getDatabaseMajorVersion();
 		int minor = meta.getDatabaseMinorVersion();
-		return fromProduct(product, major, minor);
+		String url = "";
+		String driver = "";
+		try {
+			url = meta.getURL();
+		} catch (SQLException ignored) {
+			// optional
+		}
+		try {
+			driver = meta.getDriverName();
+		} catch (SQLException ignored) {
+			// optional
+		}
+		return fromProduct(product, major, minor, url, driver);
 	}
 
 	public static Dialect fromProduct(String productName, int majorVersion, int minorVersion) {
+		return fromProduct(productName, majorVersion, minorVersion, null, null);
+	}
+
+	public static Dialect fromProduct(String productName, int majorVersion, int minorVersion,
+			String jdbcUrl, String driverName) {
 		String p = productName == null ? "" : productName.toLowerCase(Locale.ROOT);
+		String url = jdbcUrl == null ? "" : jdbcUrl.toLowerCase(Locale.ROOT);
+		String driver = driverName == null ? "" : driverName.toLowerCase(Locale.ROOT);
+		String hint = url + " " + driver;
+
+		// --- China domestic (check before generic mysql/oracle/postgres) ---
+		if (p.contains("oceanbase") || hint.contains("oceanbase")) {
+			if (hint.contains("oracle") || hint.contains("oboracle") || p.contains("oracle")) {
+				return new OceanBaseOracleDialect();
+			}
+			return new OceanBaseMySQLDialect();
+		}
+		if (p.contains("kingbase") || hint.contains("kingbase")) {
+			return new KingbaseDialect();
+		}
+		if (p.contains("opengauss") || hint.contains("opengauss")) {
+			return new OpenGaussDialect();
+		}
+		if (p.contains("gaussdb") || p.contains("gauss db") || hint.contains("gaussdb") || hint.contains(":gaussdb")) {
+			if (hint.contains("mysql") || p.contains("mysql")) {
+				return new GaussDBMySQLDialect();
+			}
+			return new GaussDBDialect();
+		}
+
 		if (p.contains("mariadb")) {
 			return new MariaDBDialect();
 		}
 		if (p.contains("mysql")) {
-			// MySQL Connector may report MariaDB separately; major 8+ → ANSI OFFSET form
 			return majorVersion >= 8 ? new MySQL8Dialect() : new MySQL57Dialect();
 		}
 		if (p.contains("postgres")) {
@@ -87,7 +137,6 @@ public final class DialectResolver {
 			return majorVersion >= 12 ? new Oracle12cDialect() : new OracleDialect();
 		}
 		if (p.contains("microsoft") || p.contains("sql server")) {
-			// JDBC major: 8=2000, 9=2005, 10=2008, 11=2012, 12=2014, 13=2016, 14=2017, 15=2019, 16=2022
 			if (majorVersion >= 11) {
 				return new SQLServer2012Dialect();
 			}
@@ -111,7 +160,6 @@ public final class DialectResolver {
 		if (p.contains("sybase") || p.contains("adaptive server")) {
 			return new SybaseDialect();
 		}
-		// Safe default for unknown products: MySQL 8 OFFSET form is widely accepted by MySQL-mode engines
 		return new MySQL8Dialect();
 	}
 }

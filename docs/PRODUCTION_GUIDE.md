@@ -42,17 +42,22 @@ mvn clean install
 ### Spring Boot wiring
 
 - **Boot 4**: `RapidCoreAutoConfiguration` registers `Dialect` + `RapidXsqlBuilder` + `RapidQueries` when a `NamedParameterJdbcTemplate` bean exists.
-- **Property**: `rapid.jdbc.dialect=mysql57|mysql8|mariadb|postgresql|oracle11g|oracle12c|sqlserver2012|...` (blank → JDBC metadata).
+- **Property**: `rapid.jdbc.dialect=mysql8|oceanbase|oceanbase_oracle|kingbase|gaussdb|opengauss|gaussdb_mysql|...` (blank → JDBC metadata).
 - **Plain Spring**: `@Import(RapidCoreConfiguration.class)`.
 - **Manual**: `RapidQueries.of(namedJdbc, dialect)`.
 
-### Dialects (same DB, different versions)
+### Dialects (same DB, different versions / China domestic)
 
 | Name / auto-detect | Form |
 |---|---|
 | MySQL major &lt; 8 → `MySQL57Dialect` | `LIMIT offset,count` + backticks |
 | MySQL major ≥ 8 → `MySQL8Dialect` (default) | `LIMIT count OFFSET offset` + backticks |
 | MariaDB | classic comma-LIMIT + backticks |
+| OceanBase (default / MySQL mode) → `OceanBaseMySQLDialect` | MySQL 8-style LIMIT/OFFSET + backticks |
+| OceanBase Oracle mode (URL hint) → `OceanBaseOracleDialect` | Oracle 12c OFFSET/FETCH |
+| KingbaseES (金仓) → `KingbaseDialect` | PostgreSQL LIMIT/OFFSET |
+| GaussDB / openGauss → `GaussDBDialect` / `OpenGaussDialect` | PostgreSQL LIMIT/OFFSET |
+| GaussDB for MySQL → `GaussDBMySQLDialect` | MySQL 8-style LIMIT/OFFSET |
 | Oracle &lt; 12 / ≥ 12 | ROWNUM vs `OFFSET/FETCH` |
 | SQL Server &lt;9 / 9–10 / ≥11 | TOP / ROW_NUMBER / OFFSET-FETCH |
 | HSQLDB &lt;2 / ≥2 | SELECT LIMIT inject vs trailing LIMIT/OFFSET |
