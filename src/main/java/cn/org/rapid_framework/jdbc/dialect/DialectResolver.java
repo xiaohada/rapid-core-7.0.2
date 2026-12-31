@@ -60,7 +60,7 @@ public final class DialectResolver {
 			case "gaussdb", "gauss", "huawei_gauss", "huawei_gaussdb" -> new GaussDBDialect();
 			case "opengauss", "open_gauss" -> new OpenGaussDialect();
 			case "gaussdb_mysql", "gauss_mysql", "gaussdb_for_mysql" -> new GaussDBMySQLDialect();
-			case "dameng", "dm", "dm8", "达梦" -> new DamengDialect();
+			case "dameng", "dm", "dm8" -> new DamengDialect();
 			default -> throw new IllegalArgumentException(
 					"Unknown dialect '" + name + "'. Use e.g. mysql8, mysql57, oceanbase, kingbase, gaussdb, dameng, postgresql, oracle12c, sqlserver2012");
 		};

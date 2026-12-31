@@ -20,7 +20,9 @@ import javax.sql.DataSource;
  * Spring Boot 4 auto-configuration: dialect + {@link RapidQueries}.
  * Property {@code rapid.jdbc.dialect} pins a versioned dialect; otherwise JDBC metadata is used.
  */
-@AutoConfiguration
+@AutoConfiguration(afterName = {
+		"org.springframework.boot.jdbc.autoconfigure.JdbcTemplateAutoConfiguration",
+		"org.springframework.boot.autoconfigure.jdbc.JdbcTemplateAutoConfiguration" })
 @ConditionalOnClass(NamedParameterJdbcTemplate.class)
 @ConditionalOnBean(NamedParameterJdbcTemplate.class)
 public class RapidCoreAutoConfiguration {

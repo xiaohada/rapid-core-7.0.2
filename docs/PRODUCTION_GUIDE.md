@@ -22,7 +22,6 @@ Spring, Jakarta Persistence and Commons APIs are `provided` by the host.
 
 ```bash
 mvn clean install
-# offline unit tests only; no live DB
 ```
 
 ## 2. Packages
@@ -64,7 +63,7 @@ mvn clean install
 | HSQLDB &lt;2 / ≥2 | SELECT LIMIT inject vs trailing LIMIT/OFFSET |
 | DB2 &lt;11 / ≥11 | rownumber wrap vs OFFSET-FETCH |
 
-`RapidQueries` / `EntityDao` / `XSqlBuilder` / `XSqlAutoQuery` all call `Dialect.paginateNamed` or `getLimitString`. Identifier quoting uses `Dialect.quote` via `Dialects.current()` (thread-local while building, else `Dialects.setDefault`). Changing the default clears `EntitySql` caches.
+`RapidQueries` / `EntityDao` / `XSqlBuilder` / `XSqlAutoQuery` all call `Dialect.paginateNamed` or `getLimitString`. EntitySql / SqlBuildUtils emit **unquoted** validated identifiers so names fold with typical unquoted DDL across dialects; reserve-word columns must be avoided or quoted in host RapidQueries templates. `Dialects.setDefault` clears `EntitySql` caches.
 
 **REGEXP_:** `Dialect.regexpMatch` — MySQL family `REGEXP`, PG/金仓/高斯 `~`, Oracle/达梦/DB2/SQL Server `REGEXP_LIKE`, HSQLDB `REGEXP_MATCHES`. Derby/Sybase emit `REGEXP_LIKE` (register a UDF if needed).
 

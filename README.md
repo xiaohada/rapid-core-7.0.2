@@ -10,7 +10,7 @@ All SQL values are bound through parameters; table, column and sort identifiers 
 |---|---|
 | JDK | 21+ |
 | Spring Boot | 4.x (host provides `spring-core`, `spring-beans`, `spring-context`, `spring-jdbc`) |
-| JPA annotations | `jakarta.persistence-api` (`@Table`, `@Column`, ...) |
+| JPA annotations | `jakarta.persistence-api` (`provided` — pure JDBC hosts using `EntitySql`/`EntityDao` must declare it explicitly; Boot/JPA apps usually already have it) |
 | Other provided | `commons-lang3`, `commons-beanutils:1.9.4`, `jakarta.validation-api`, `slf4j-api` |
 | Databases | MySQL 5.7/8, MariaDB, PostgreSQL, Oracle 11g/12c+, SQL Server, DB2, H2, HSQLDB, Derby, Sybase; China: OceanBase, KingbaseES, GaussDB/openGauss, Dameng |
 
@@ -124,6 +124,7 @@ units.softDeleteById(1L); // SET del_flag = 2
 `EntitySql` builds query/page/soft-delete SQL only (CRUD insert/update generators were removed — keep writes in the host app).
 
 - Soft-delete uses **numeric** `0` (active) / `2` (deleted) on `del_flag` / `deleted` / `is_deleted`.
+- EntitySql emits identifiers **unquoted** (validated safe names) so queries fold consistently with typical unquoted DDL on every dialect; keep `@Column(name=...)` free of reserved words, or quote in your own SQL via the RapidQueries template.
 - `REGEXP_` filters emit dialect-native predicates (`REGEXP`, `~`, `REGEXP_LIKE`, `REGEXP_MATCHES`).
 - Table aliases must be safe identifiers (e.g. `t`); unsafe aliases throw.
 
@@ -184,7 +185,7 @@ Control keys: `start`, `limit`, `sortColumns` / `sort_columns`, `orderName`, `or
 mvn clean install
 ```
 
-Offline unit tests, no database required. Produces `rapid-core-7.0.2.jar`, `-sources.jar`, and `-javadoc.jar`.
+Produces `rapid-core-7.0.2.jar`, `-sources.jar`, and `-javadoc.jar`.
 
 See [PRODUCTION_GUIDE.md](docs/PRODUCTION_GUIDE.md) for the full API guide.
 

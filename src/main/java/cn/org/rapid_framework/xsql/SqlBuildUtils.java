@@ -286,7 +286,7 @@ public final class SqlBuildUtils {
 				sb.append(" OR ");
 			}
 			any = true;
-			sb.append(a).append(quoteIdent(col)).append(' ').append(op).append(' ').append(ph);
+			sb.append(a).append(safeIdent(col)).append(' ').append(op).append(' ').append(ph);
 		}
 		if (!any) {
 			return "";
@@ -566,7 +566,7 @@ public final class SqlBuildUtils {
 
 	private static String qualify(String alias, String col) {
 		String a = qualifyAlias(alias);
-		return a + quoteIdent(col);
+		return a + safeIdent(col);
 	}
 
 	private static String qualifyAlias(String alias) {
@@ -579,11 +579,17 @@ public final class SqlBuildUtils {
 		return alias + ".";
 	}
 
-	private static String quoteIdent(String ident) {
+	/**
+	 * Validates a simple identifier and returns it unquoted.
+	 * Identifiers are emitted raw so they fold consistently with unquoted DDL on every
+	 * dialect (MySQL backticks and H2/PG/Oracle double quotes would otherwise mismatch
+	 * case-folded column names).
+	 */
+	private static String safeIdent(String ident) {
 		if (ident == null || !SAFE_IDENT.matcher(ident).matches()) {
 			throw new XsqlException("invalid SQL identifier: " + ident);
 		}
-		return cn.org.rapid_framework.jdbc.dialect.Dialects.current().quote(ident);
+		return ident;
 	}
 
 	private static boolean truthy(Object v) {

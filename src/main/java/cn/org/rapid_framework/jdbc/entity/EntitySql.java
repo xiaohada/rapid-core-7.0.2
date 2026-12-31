@@ -116,8 +116,8 @@ public final class EntitySql {
 			throw new IllegalStateException(tableName() + " has no soft-delete column (del_flag/deleted/is_deleted)");
 		}
 		Column pk = singlePk();
-		return "UPDATE " + tableName() + " SET " + dialect.quote(softDeleteColumn) + " = " + SOFT_DELETE_DELETED
-				+ " WHERE " + dialect.quote(pk.getSqlName()) + " = :" + pk.getPropertyName();
+		return "UPDATE " + tableName() + " SET " + softDeleteColumn + " = " + SOFT_DELETE_DELETED
+				+ " WHERE " + pk.getSqlName() + " = :" + pk.getPropertyName();
 	}
 
 	/** Builds a RapidXsql template with S_/LK_/IN_ blocks for non-PK columns. */
@@ -132,7 +132,7 @@ public final class EntitySql {
 				continue;
 			}
 			String prop = c.getPropertyName();
-			String q = a + "." + dialect.quote(c.getSqlName());
+			String q = a + "." + c.getSqlName();
 			sb.append("/~ AND ").append(q).append(" = {S_").append(prop).append("} ~/\n");
 			if (isLikeFriendly(c)) {
 				sb.append("/~ AND ").append(q).append(" LIKE {LK_").append(prop).append("} ~/\n");
@@ -165,7 +165,8 @@ public final class EntitySql {
 		}
 		if (!f.containsKey("sortColumns") && !f.containsKey("sort_columns")) {
 			Column pk = table.getPrimaryKeyColumns().isEmpty() ? null : table.getPrimaryKeyColumns().get(0);
-			f.put("sortColumns", pk == null ? "id desc" : pk.getPropertyName() + " desc");
+			// Use SQL column name (not Java property) so ORDER BY matches unquoted DDL folding.
+			f.put("sortColumns", pk == null ? "id desc" : pk.getSqlName() + " desc");
 		}
 		return Dialects.callWith(dialect, () -> new RapidXsqlBuilder().generate(namedQueryTemplate("t"), f));
 	}
@@ -180,7 +181,7 @@ public final class EntitySql {
 		Map<String, Object> f = filters == null ? new LinkedHashMap<>() : new LinkedHashMap<>(filters);
 		String from = tableName() + " " + a;
 		if (softDeleteColumn != null) {
-			from += " WHERE 1=1 AND " + a + "." + dialect.quote(softDeleteColumn) + " = " + SOFT_DELETE_ACTIVE;
+			from += " WHERE 1=1 AND " + a + "." + softDeleteColumn + " = " + SOFT_DELETE_ACTIVE;
 		}
 		String select = columns(a);
 		String defaultOrder = table.getPrimaryKeyColumns().isEmpty() ? a + ".id DESC"
@@ -210,7 +211,7 @@ public final class EntitySql {
 		if (softDeleteColumn == null) {
 			return "";
 		}
-		return "AND " + alias + "." + dialect.quote(softDeleteColumn) + " = " + SOFT_DELETE_ACTIVE + "\n";
+		return "AND " + alias + "." + softDeleteColumn + " = " + SOFT_DELETE_ACTIVE + "\n";
 	}
 
 	private static String detectSoftDelete(Table table) {
