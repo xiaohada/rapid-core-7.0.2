@@ -44,4 +44,9 @@ public class MySQL57Dialect extends Dialect {
 		}
 		return sql + " LIMIT " + limitPlaceholder;
 	}
+
+	@Override
+	public String regexpMatch(String columnExpr, String patternExpr) {
+		return "(" + columnExpr + " REGEXP " + patternExpr + ")";
+	}
 }

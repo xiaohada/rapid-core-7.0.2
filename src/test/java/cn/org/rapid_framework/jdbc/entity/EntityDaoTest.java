@@ -20,7 +20,7 @@ class EntityDaoTest {
 		@Column(name = "name")
 		private String name;
 		@Column(name = "del_flag")
-		private String delFlag;
+		private Integer delFlag;
 
 		public Long getId() {
 			return id;
@@ -38,11 +38,11 @@ class EntityDaoTest {
 			this.name = name;
 		}
 
-		public String getDelFlag() {
+		public Integer getDelFlag() {
 			return delFlag;
 		}
 
-		public void setDelFlag(String delFlag) {
+		public void setDelFlag(Integer delFlag) {
 			this.delFlag = delFlag;
 		}
 	}
@@ -50,9 +50,10 @@ class EntityDaoTest {
 	@Test
 	void entitySql_namedQuery_andSoftDelete() {
 		EntitySql es = EntitySql.of(DemoUser.class);
-		Assertions.assertTrue(es.selectByPk().contains(":id"), es.selectByPk());
 		Assertions.assertTrue(es.softDeleteByPk().contains(":id"), es.softDeleteByPk());
+		Assertions.assertTrue(es.softDeleteByPk().contains("= 2"), es.softDeleteByPk());
 		Assertions.assertTrue(es.namedQueryTemplate("t").contains("del_flag"), es.namedQueryTemplate("t"));
+		Assertions.assertTrue(es.namedQueryTemplate("t").contains("= 0"), es.namedQueryTemplate("t"));
 
 		var fr = es.namedQuery(Map.of("LK_name", "ann", "sortColumns", "id desc"));
 		Assertions.assertTrue(fr.xsql().contains(":LK_name"), fr.xsql());

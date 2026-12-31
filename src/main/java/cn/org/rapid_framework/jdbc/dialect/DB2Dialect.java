@@ -30,6 +30,11 @@ public class DB2Dialect extends Dialect {
 		return "DB2 (rownumber)";
 	}
 
+	@Override
+	public String regexpMatch(String columnExpr, String patternExpr) {
+		return "REGEXP_LIKE(" + columnExpr + ", " + patternExpr + ")";
+	}
+
 	private static String getRowNumber(String sql) {
 		StringBuilder rownumber = new StringBuilder(50).append("rownumber() over(");
 		int orderByIndex = sql.toLowerCase(Locale.ROOT).indexOf("order by");

@@ -111,6 +111,18 @@ public class Dialect {
 		}
 	}
 
+	/**
+	 * Boolean regex predicate. {@code patternExpr} is a bind placeholder ({@code ?} / {@code :name} / {@code {name}}).
+	 * Default: POSIX {@code column ~ pattern} (PostgreSQL family).
+	 */
+	public String regexpMatch(String columnExpr, String patternExpr) {
+		return "(" + columnExpr + " ~ " + patternExpr + ")";
+	}
+
+	public boolean supportsRegexp() {
+		return true;
+	}
+
 	public String family() {
 		return "generic";
 	}

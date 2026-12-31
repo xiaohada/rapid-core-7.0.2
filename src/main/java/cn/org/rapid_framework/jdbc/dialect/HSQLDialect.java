@@ -29,6 +29,11 @@ public class HSQLDialect extends Dialect {
 	}
 
 	@Override
+	public String regexpMatch(String columnExpr, String patternExpr) {
+		return "REGEXP_MATCHES(" + columnExpr + ", " + patternExpr + ")";
+	}
+
+	@Override
 	public String getLimitString(String sql, int offset, String offsetPlaceholder, int limit, String limitPlaceholder) {
 		requireLimit(offset);
 		boolean hasOffset = offset > 0;

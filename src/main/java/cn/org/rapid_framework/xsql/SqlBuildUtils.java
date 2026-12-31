@@ -377,7 +377,9 @@ public final class SqlBuildUtils {
 		case "NOTIN" -> sql.append("/~ and ").append(qcol).append(" NOT IN (").append(ph).append(") ~/");
 		case "BETWEEN" -> sql.append("/~ and ").append(qcol).append(" BETWEEN {").append(key)
 				.append("_start} AND {").append(key).append("_end} ~/");
-		case "REGEXP" -> sql.append("/~ and ").append(qcol).append(" REGEXP ").append(ph).append(" ~/");
+		case "REGEXP" -> sql.append("/~ and ")
+				.append(cn.org.rapid_framework.jdbc.dialect.Dialects.current().regexpMatch(qcol, ph))
+				.append(" ~/");
 		case "NULL" -> sql.append("/~ and ").append(qcol).append(" IS NULL ~/");
 		case "NOTNULL" -> sql.append("/~ and ").append(qcol).append(" IS NOT NULL ~/");
 		default -> {
@@ -476,7 +478,8 @@ public final class SqlBuildUtils {
 				if (RapidXsqlBuilder.isEmpty(val)) {
 					continue;
 				}
-				sql.append(" AND ").append(qcol).append(" REGEXP ?");
+				sql.append(" AND ").append(
+						cn.org.rapid_framework.jdbc.dialect.Dialects.current().regexpMatch(qcol, "?"));
 				args.add(val);
 			}
 			case "NULL" -> {

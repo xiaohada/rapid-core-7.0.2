@@ -16,4 +16,9 @@ public class DamengDialect extends PostgreSQLDialect {
 	public String displayName() {
 		return "Dameng (LIMIT/OFFSET)";
 	}
+
+	@Override
+	public String regexpMatch(String columnExpr, String patternExpr) {
+		return "REGEXP_LIKE(" + columnExpr + ", " + patternExpr + ")";
+	}
 }

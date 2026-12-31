@@ -14,11 +14,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 
 /**
- * Thin entity DAO over {@link EntitySql} + {@link NamedParameterJdbcTemplate}.
- * Pagination and identifier quoting follow the configured {@link Dialect}.
+ * Query-oriented entity DAO (list / page / soft-delete). Insert/update/physical-delete belong in the host app.
  */
 public final class EntityDao<T> {
 
@@ -58,38 +56,8 @@ public final class EntityDao<T> {
 		return entityClass;
 	}
 
-	public int insert(T entity) {
-		return jdbc.update(sql.insert(), new MapSqlParameterSource(sql.toParamMap(entity)));
-	}
-
-	public int insertSelective(T entity) {
-		EntitySql.SqlParams sp = sql.insertSelective(entity);
-		return jdbc.update(sp.sql(), new MapSqlParameterSource(sp.params()));
-	}
-
-	public int updateByPk(T entity) {
-		return jdbc.update(sql.updateByPk(), new MapSqlParameterSource(sql.toParamMap(entity)));
-	}
-
-	public int updateSelective(T entity) {
-		EntitySql.SqlParams sp = sql.updateSelective(entity);
-		return jdbc.update(sp.sql(), new MapSqlParameterSource(sp.params()));
-	}
-
-	public int deleteById(Object id) {
-		return jdbc.update(sql.deleteByPk(), pkSource(id));
-	}
-
 	public int softDeleteById(Object id) {
 		return jdbc.update(sql.softDeleteByPk(), pkSource(id));
-	}
-
-	public Optional<T> findById(Object id) {
-		List<T> rows = jdbc.query(sql.selectByPk(), pkSource(id), rowMapper);
-		if (rows == null || rows.isEmpty()) {
-			return Optional.empty();
-		}
-		return Optional.ofNullable(rows.get(0));
 	}
 
 	/** Named-parameter list using {@link EntitySql#namedQuery(Map)}. */
@@ -124,7 +92,6 @@ public final class EntityDao<T> {
 		return new Page<>(rows, total, start, limit);
 	}
 
-	/** Typed page result. */
 	public record Page<T>(List<T> rows, int total, int start, int limit) {
 		public int pageNumber() {
 			if (limit <= 0) {

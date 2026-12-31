@@ -33,8 +33,8 @@ mvn clean install
 | `cn.org.rapid_framework.jdbc` | `RapidQueries` named-SQL facade | Yes |
 | `cn.org.rapid_framework.jdbc.lob` | BLOB/CLOB/JSON bind + row normalize | Yes |
 | `cn.org.rapid_framework.jdbc.dialect` | Versioned pagination + quoting (`DialectResolver`) | Yes |
-| `cn.org.rapid_framework.jdbc.sqlgenerator` | Entity → CRUD SQL | Yes |
-| `cn.org.rapid_framework.jdbc.entity` | `EntitySql` / `EntityDao` | Yes |
+| `cn.org.rapid_framework.jdbc.sqlgenerator.metadata` | JPA → table/column metadata | Yes |
+| `cn.org.rapid_framework.jdbc.entity` | `EntitySql` / `EntityDao` (query + soft-delete) | Yes |
 | `cn.org.rapid_framework.spring` | `@Import` + Boot auto-config | Yes |
 | `cn.org.rapid_framework.page` / `util.page` | Page models | Yes |
 | `beanutils` / `lang` / `util` | Helpers | Optional |
@@ -66,7 +66,13 @@ mvn clean install
 
 `RapidQueries` / `EntityDao` / `XSqlBuilder` / `XSqlAutoQuery` all call `Dialect.paginateNamed` or `getLimitString`. Identifier quoting uses `Dialect.quote` via `Dialects.current()` (thread-local while building, else `Dialects.setDefault`). Changing the default clears `EntitySql` caches.
 
-**Remaining caveats:** `REGEXP_` is not portable across PG-family engines; soft-delete flag values are business conventions (`'0'`/`'2'`); SQL Server 2012+ injects `ORDER BY (SELECT NULL)` when ORDER BY is missing so FETCH is legal.
+**REGEXP_:** `Dialect.regexpMatch` — MySQL family `REGEXP`, PG/金仓/高斯 `~`, Oracle/达梦/DB2/SQL Server `REGEXP_LIKE`, HSQLDB `REGEXP_MATCHES`. Derby/Sybase emit `REGEXP_LIKE` (register a UDF if needed).
+
+**Soft-delete:** numeric `0` active / `2` deleted (no quoted strings).
+
+**CRUD generator:** removed. Host apps own INSERT/UPDATE/physical DELETE.
+
+SQL Server 2012+ injects `ORDER BY (SELECT NULL)` when ORDER BY is missing so FETCH is legal.
 
 ### RapidQueries
 
@@ -78,19 +84,18 @@ RapidQueries.PageResult page = q.page(template, filters); // dialect pagination 
 
 ### EntityDao / EntitySql
 
-Supported JPA: `@Table`, `@Entity`, `@Id`, `@GeneratedValue`, `@Column`, `@Transient`, `@Version`, `@Lob`, `@Enumerated`, `@JoinColumn` (scalar FK name only).  
+Supported JPA metadata: `@Table`, `@Entity`, `@Id`, `@GeneratedValue`, `@Column`, `@Transient`, `@Version`, `@Lob`, `@Enumerated`, `@JoinColumn` (scalar FK name only).  
 Not supported: association expansion, `@Embedded`, inheritance — use `XSqlTemplate` JOIN/BATCH instead.
 
 ```java
 EntityDao<AgvUnit> dao = EntityDao.of(namedJdbc, AgvUnit.class);
-dao.insertSelective(unit);
-Optional<AgvUnit> one = dao.findById(id);
 EntityDao.Page<AgvUnit> page = dao.page(Map.of("LK_unitSn", "CTU", "limit", 20));
+dao.softDeleteById(id); // SET del_flag = 2 WHERE id = :id
 
-EntitySql es = EntitySql.of(AgvUnit.class); // SQL only; you run JDBC
+EntitySql es = EntitySql.of(AgvUnit.class); // query / page / soft-delete SQL
 ```
 
-All PK predicates use **named** binds (`WHERE id = :id`), including soft delete. Table aliases must be safe SQL identifiers.
+Soft-delete PK predicates use **named** binds. Table aliases must be safe SQL identifiers.
 
 ## 3. RapidXsqlBuilder (named parameters)
 

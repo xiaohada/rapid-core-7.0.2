@@ -27,6 +27,11 @@ public class H2Dialect extends Dialect {
 	}
 
 	@Override
+	public String regexpMatch(String columnExpr, String patternExpr) {
+		return "(" + columnExpr + " REGEXP " + patternExpr + ")";
+	}
+
+	@Override
 	public String getLimitString(String sql, int offset, String offsetPlaceholder, int limit, String limitPlaceholder) {
 		requireLimit(offset);
 		if (offset > 0) {

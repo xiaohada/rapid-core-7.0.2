@@ -72,8 +72,8 @@ class XsqlSecurityRegressionTest {
 	void entitySql_page_appliesSoftDeleteFilter() {
 		EntitySql es = EntitySql.of(SoftDeleteEntity.class);
 		XSqlAutoQuery.Result r = es.page(Map.of("limit", 10));
-		Assertions.assertTrue(r.sql().contains("`del_flag` = '0'"), r.sql());
-		Assertions.assertTrue(r.countSql().contains("`del_flag` = '0'"), r.countSql());
+		Assertions.assertTrue(r.sql().contains("`del_flag` = 0"), r.sql());
+		Assertions.assertTrue(r.countSql().contains("`del_flag` = 0"), r.countSql());
 	}
 
 	@Test

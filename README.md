@@ -71,7 +71,7 @@ EntityDao.of(namedJdbc, User.class, new OceanBaseMySQLDialect());
 
 Same product, different versions/modes are **not** interchangeable (MySQL 5.7 vs 8; OceanBase MySQL vs Oracle mode). Auto-detect uses JDBC product name, major version, and URL hints.
 
-**Known limits:** `REGEXP_` filters are MySQL/MariaDB/OceanBase-MySQL oriented; soft-delete uses string `'0'`/`'2'` conventions; legacy SQL Server/Sybase `TOP` cannot page with offset.
+**Known limits:** Derby/Sybase emit `REGEXP_LIKE` and need a host UDF if the engine has no native regex; legacy SQL Server/Sybase `TOP` cannot page with offset; insert/update SQL is host-owned (no CRUD generator in the jar).
 
 ## Quick start
 
@@ -81,7 +81,7 @@ Same product, different versions/modes are **not** interchangeable (MySQL 5.7 vs
 @Autowired RapidQueries queries;
 
 String template = """
-    SELECT id, code, name FROM wms_item WHERE del_flag = '0'
+    SELECT id, code, name FROM wms_item WHERE del_flag = 0
     /~ AND warehouse_id = {S_warehouseId} ~/
     /~ AND name LIKE {LK_name} ~/
     /~ AND id IN ({IN_ids}) ~/
@@ -113,35 +113,28 @@ namedJdbc.queryForList(fr.xsql(), new MapSqlParameterSource(fr.acceptedFilters()
 - `[sortColumns]` is replaced after sanitization; default is `id desc`.
 - `RapidXsqlBuilder.wrapCount(template)` removes ORDER BY / LIMIT and wraps the fragment in `SELECT COUNT(*) FROM (...) __cnt`.
 
-### EntityDao (typed CRUD + page)
+### EntityDao (typed query + soft-delete)
 
 ```java
 EntityDao<AgvUnit> units = EntityDao.of(namedJdbc, AgvUnit.class);
-units.insertSelective(unit);
-Optional<AgvUnit> one = units.findById(1L);
 EntityDao.Page<AgvUnit> page = units.page(Map.of("LK_unitSn", "CTU", "limit", 20));
+units.softDeleteById(1L); // SET del_flag = 2
 ```
 
-Or SQL-only via `EntitySql` when you want to keep control of the JDBC call:
+`EntitySql` builds query/page/soft-delete SQL only (CRUD insert/update generators were removed — keep writes in the host app).
 
-```java
-EntitySql es = EntitySql.of(AgvUnit.class);
-namedJdbc.update(es.insertSelective(unit).sql(),
-        new MapSqlParameterSource(es.insertSelective(unit).params()));
-```
-
-- CRUD (including selective INSERT/UPDATE) uses **named** parameters everywhere, including single-PK predicates (`WHERE id = :id`) and `softDeleteByPk()`.
-- When `del_flag` / `deleted` / `is_deleted` exists, `page` / soft-delete apply soft-delete semantics.
+- Soft-delete uses **numeric** `0` (active) / `2` (deleted) on `del_flag` / `deleted` / `is_deleted`.
+- `REGEXP_` filters emit dialect-native predicates (`REGEXP`, `~`, `REGEXP_LIKE`, `REGEXP_MATCHES`).
 - Table aliases must be safe identifiers (e.g. `t`); unsafe aliases throw.
 
-Supported JPA annotations: `@Table`, `@Entity`, `@Id`, `@GeneratedValue`, `@Column`, `@Transient`, `@Version`, `@Lob`, `@Enumerated`, `@JoinColumn` (scalar FK column only).
+Supported JPA annotations for metadata: `@Table`, `@Entity`, `@Id`, `@GeneratedValue`, `@Column`, `@Transient`, `@Version`, `@Lob`, `@Enumerated`, `@JoinColumn` (scalar FK column only).
 
 ### Template registry engine (`JdbcTemplate`, `?` binders)
 
 ```java
 XSqlTemplate tpl = XSqlTemplate.of("wms_item", "Item")
         .select("t.id, t.code, t.name")
-        .from("wms_item t WHERE t.del_flag = '0' /~ AND t.name LIKE {LK_name} ~/")
+        .from("wms_item t WHERE t.del_flag = 0 /~ AND t.name LIKE {LK_name} ~/")
         .baseMinimal("t.id", "t.create_time")
         .sort("id", "t.id")
         .sort("code", "t.code")
@@ -169,7 +162,7 @@ Prefixes are case-insensitive (`in_ids` equals `IN_ids`).
 | `BETWEEN_` | range, expanded to `_start` / `_end` |
 | `GT_` / `GTE_` / `LT_` / `LTE_` / `NE_` | comparison |
 | `NULL_` / `NOTNULL_` | explicit null check (`1/true/yes/on`) |
-| `REGEXP_` | regex (not for untrusted input) |
+| `REGEXP_` | dialect-native regex (`REGEXP` / `~` / `REGEXP_LIKE` / `REGEXP_MATCHES`; not for untrusted input) |
 
 Control keys: `start`, `limit`, `sortColumns` / `sort_columns`, `orderName`, `order`, `link_*`.
 
@@ -182,7 +175,7 @@ Control keys: `start`, `limit`, `sortColumns` / `sort_columns`, `orderName`, `or
 | Identifier injection | Table, column and alias names validated before entering SQL |
 | Wildcard injection | `LK_` family escapes `%`, `_` and `\` |
 | Resource limits | `IN` 10000 items, `limit` 500, batch links 500 parents, configurable LOB caps |
-| Soft delete | `EntitySql.page` includes `del_flag = '0'` in both data and COUNT SQL |
+| Soft delete | `EntitySql.page` includes numeric `del_flag = 0`; soft-delete sets `= 2` |
 | Legacy surface | `HttpInclude`, `JdbcSessionStore`, `DataSourceTemplateLoader`, Velocity pipeline, cache AOP and MyBatis plugin removed |
 
 ## Build

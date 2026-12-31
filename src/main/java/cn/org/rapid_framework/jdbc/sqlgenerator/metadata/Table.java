@@ -6,7 +6,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * table is a metadata class; CRUD SQL is generated from its data.
+ * Table metadata derived from JPA annotations (used by EntitySql query helpers).
  * @author badqiu
  *
  */

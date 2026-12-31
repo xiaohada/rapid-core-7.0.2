@@ -124,7 +124,7 @@
                         <manifestEntries>
                             <Automatic-Module-Name>cn.org.rapid_framework.core</Automatic-Module-Name>
                             <Built-With>JDK21 / Spring Boot 4 / Jakarta EE</Built-With>
-                            <X-Production-Core>xsql,jdbc.entity,jdbc.lob,jdbc.dialect,jdbc.sqlgenerator,page</X-Production-Core>
+                            <X-Production-Core>xsql,jdbc.entity,jdbc.lob,jdbc.dialect,jdbc.metadata,page</X-Production-Core>
                             <X-Security-Policy>parameterized-sql,identifier-whitelist,legacy-components-removed</X-Security-Policy>
                         </manifestEntries>
                     </archive>

@@ -26,6 +26,11 @@ public class Oracle12cDialect extends Dialect {
 	}
 
 	@Override
+	public String regexpMatch(String columnExpr, String patternExpr) {
+		return "REGEXP_LIKE(" + columnExpr + ", " + patternExpr + ")";
+	}
+
+	@Override
 	public String getLimitString(String sql, int offset, String offsetPlaceholder, int limit, String limitPlaceholder) {
 		requireLimit(offset);
 		if (offset > 0) {

@@ -138,7 +138,7 @@ public final class XSqlTemplate {
 			baseFields.put("create_time", createTimeExpr == null ? "NULL" : createTimeExpr);
 			baseFields.put("update_by", updateByExpr == null ? "NULL" : updateByExpr);
 			baseFields.put("update_time", updateTimeExpr == null ? "NULL" : updateTimeExpr);
-			baseFields.put("del_flag", "'0'");
+			baseFields.put("del_flag", "0");
 			return this;
 		}
 

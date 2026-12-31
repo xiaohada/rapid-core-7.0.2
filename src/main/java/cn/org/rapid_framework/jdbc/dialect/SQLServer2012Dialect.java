@@ -38,6 +38,12 @@ public class SQLServer2012Dialect extends Dialect {
 		return "SQL Server 2012+ (OFFSET/FETCH)";
 	}
 
+	/** SQL Server 2022+ native {@code REGEXP_LIKE}; enable compatibility level / CU that provides it. */
+	@Override
+	public String regexpMatch(String columnExpr, String patternExpr) {
+		return "REGEXP_LIKE(" + columnExpr + ", " + patternExpr + ")";
+	}
+
 	@Override
 	public String getLimitString(String sql, int offset, String offsetPlaceholder, int limit, String limitPlaceholder) {
 		requireLimit(offset);

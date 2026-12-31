@@ -40,6 +40,11 @@ public class SQLServerDialect extends Dialect {
 		return "SQL Server legacy (TOP, no offset)";
 	}
 
+	@Override
+	public String regexpMatch(String columnExpr, String patternExpr) {
+		return "REGEXP_LIKE(" + columnExpr + ", " + patternExpr + ")";
+	}
+
 	static int getAfterSelectInsertPoint(String sql) {
 		String lower = sql.toLowerCase(Locale.ROOT);
 		int selectIndex = lower.indexOf("select");

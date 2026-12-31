@@ -40,6 +40,12 @@ public class SQLServer2005Dialect extends Dialect {
 		return "SQL Server 2005/2008 (ROW_NUMBER)";
 	}
 
+	/** Prefer upgrading to 2022+ for native regex; emits {@code REGEXP_LIKE} for forward-compatible engines. */
+	@Override
+	public String regexpMatch(String columnExpr, String patternExpr) {
+		return "REGEXP_LIKE(" + columnExpr + ", " + patternExpr + ")";
+	}
+
 	@Override
 	public String getLimitString(String querySqlString, int offset, String offsetPlaceholder, int limit, String limitPlaceholder) {
 		requireLimit(offset);

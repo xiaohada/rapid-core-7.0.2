@@ -29,6 +29,15 @@ public class SybaseDialect extends Dialect {
 		return "Sybase ASE (TOP, no offset)";
 	}
 
+	/**
+	 * ASE has no built-in regex; emits {@code REGEXP_LIKE} for hosts that install a UDF
+	 * or override {@link Dialect#regexpMatch}.
+	 */
+	@Override
+	public String regexpMatch(String columnExpr, String patternExpr) {
+		return "REGEXP_LIKE(" + columnExpr + ", " + patternExpr + ")";
+	}
+
 	@Override
 	public String getLimitString(String sql, int offset, String offsetPlaceholder, int limit, String limitPlaceholder) {
 		requireLimit(offset);

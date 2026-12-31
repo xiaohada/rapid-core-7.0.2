@@ -28,6 +28,15 @@ public class DerbyDialect extends Dialect {
 		return "Derby 10.5+ (OFFSET/FETCH)";
 	}
 
+	/**
+	 * Derby has no built-in regex; emits {@code REGEXP_LIKE} so hosts can register a matching UDF
+	 * (Oracle-compatible signature) or replace via custom {@link Dialect}.
+	 */
+	@Override
+	public String regexpMatch(String columnExpr, String patternExpr) {
+		return "REGEXP_LIKE(" + columnExpr + ", " + patternExpr + ")";
+	}
+
 	@Override
 	public String getLimitString(String sql, int offset, String offsetPlaceholder, int limit, String limitPlaceholder) {
 		requireLimit(offset);

@@ -1,5 +1,8 @@
 package cn.org.rapid_framework.jdbc.entity;
 
+import cn.org.rapid_framework.jdbc.dialect.KingbaseDialect;
+import cn.org.rapid_framework.jdbc.dialect.MySQL8Dialect;
+import cn.org.rapid_framework.jdbc.dialect.Oracle12cDialect;
 import cn.org.rapid_framework.jdbc.sqlgenerator.metadata.Column;
 import cn.org.rapid_framework.jdbc.sqlgenerator.metadata.MetadataCreateUtils;
 import cn.org.rapid_framework.jdbc.sqlgenerator.metadata.Table;
@@ -22,7 +25,7 @@ import jakarta.persistence.Version;
 import java.util.List;
 import java.util.Map;
 
-/** Offline tests for EntitySql and JPA metadata. */
+/** Offline tests for EntitySql query facade and JPA metadata. */
 class EntitySqlTest {
 
 	@BeforeEach
@@ -31,7 +34,7 @@ class EntitySqlTest {
 	}
 
 	@Test
-	void jpaMetadata_and_entitySql() {
+	void jpaMetadata_and_columns() {
 		Table t = MetadataCreateUtils.createTable(DemoEntity.class);
 		Assertions.assertEquals("demo_entity", t.getTableName());
 		Assertions.assertEquals("id", t.getPrimaryKeyColumns().get(0).getSqlName());
@@ -45,16 +48,8 @@ class EntitySqlTest {
 		Assertions.assertEquals("order_id", t.getColumnByPropertyName("orderId").getSqlName());
 
 		EntitySql es = EntitySql.of(DemoEntity.class);
-		String insert = es.insert();
-		Assertions.assertFalse(insert.contains("(id,"));
-		Assertions.assertTrue(insert.contains("biz_name") && insert.contains("payload"));
-
-		DemoEntity e = new DemoEntity();
-		e.setName("n1");
-		e.setStatus(Status.ON);
-		Map<String, Object> params = es.toParamMap(e);
-		Assertions.assertEquals("ON", params.get("status"));
-		Assertions.assertEquals("n1", params.get("name"));
+		Assertions.assertTrue(es.columns("t").contains("t.biz_name"), es.columns("t"));
+		Assertions.assertTrue(es.namedQueryTemplate("t").contains("biz_name"), es.namedQueryTemplate("t"));
 	}
 
 	@Test
@@ -68,51 +63,30 @@ class EntitySqlTest {
 	}
 
 	@Test
-	void insertSelective_skipsNull_preservesDefaults() {
-		EntitySql es = EntitySql.of(DemoEntity.class);
-		DemoEntity e = new DemoEntity();
-		e.setName("only-name");
-		/* status / payload / orderId left null are omitted from INSERT */
-		EntitySql.SqlParams sp = es.insertSelective(e);
-		Assertions.assertTrue(sp.sql().contains("biz_name"));
-		Assertions.assertFalse(sp.sql().contains("status"));
-		Assertions.assertFalse(sp.sql().contains("payload"));
-		Assertions.assertEquals("only-name", sp.params().get("name"));
-		Assertions.assertFalse(sp.params().containsKey("status"));
-	}
-
-	@Test
-	void updateSelective_requiresPk_and_skipsNull() {
-		EntitySql es = EntitySql.of(DemoEntity.class);
-		DemoEntity e = new DemoEntity();
-		e.setId(9L);
-		e.setName("n2");
-		EntitySql.SqlParams sp = es.updateSelective(e);
-		Assertions.assertTrue(sp.sql().toUpperCase().startsWith("UPDATE"));
-		Assertions.assertTrue(sp.sql().contains("biz_name"));
-		Assertions.assertFalse(sp.sql().contains("status ="));
-		Assertions.assertEquals(9L, sp.params().get("id"));
-		Assertions.assertEquals("n2", sp.params().get("name"));
-	}
-
-	@Test
-	void selectDeleteByPk_useNamedPlaceholders() {
-		EntitySql es = EntitySql.of(DemoEntity.class);
-		String select = es.selectByPk();
-		String delete = es.deleteByPk();
-		Assertions.assertTrue(select.contains("id = :id"), select);
-		Assertions.assertFalse(select.contains("= ?"), select);
-		Assertions.assertTrue(delete.contains("id = :id"), delete);
-		Assertions.assertFalse(delete.contains("= ?"), delete);
-	}
-
-	@Test
-	void softDeleteByPk_usesNamedPlaceholder_whenDelFlagPresent() {
+	void softDeleteByPk_usesNumericFlag() {
 		EntitySql es = EntitySql.of(SoftDemo.class);
 		String sql = es.softDeleteByPk();
-		Assertions.assertTrue(sql.contains("del_flag = '2'"), sql);
-		Assertions.assertTrue(sql.contains("id = :id"), sql);
-		Assertions.assertFalse(sql.contains("= ?"), sql);
+		Assertions.assertTrue(sql.contains("= " + EntitySql.SOFT_DELETE_DELETED), sql);
+		Assertions.assertFalse(sql.contains("'2'"), sql);
+		Assertions.assertTrue(sql.contains(":id"), sql);
+	}
+
+	@Test
+	void page_appliesNumericSoftDelete() {
+		EntitySql es = EntitySql.of(SoftDemo.class, new MySQL8Dialect());
+		var r = es.page(Map.of("limit", 10));
+		Assertions.assertTrue(r.sql().contains("= " + EntitySql.SOFT_DELETE_ACTIVE), r.sql());
+		Assertions.assertFalse(r.sql().contains("'0'"), r.sql());
+	}
+
+	@Test
+	void regexp_inNamedTemplate_isDialectAware() {
+		String mysql = EntitySql.of(SoftDemo.class, new MySQL8Dialect()).namedQueryTemplate("t");
+		String pg = EntitySql.of(SoftDemo.class, new KingbaseDialect()).namedQueryTemplate("t");
+		String ora = EntitySql.of(SoftDemo.class, new Oracle12cDialect()).namedQueryTemplate("t");
+		Assertions.assertTrue(mysql.contains(" REGEXP {REGEXP_"), mysql);
+		Assertions.assertTrue(pg.contains(" ~ {REGEXP_"), pg);
+		Assertions.assertTrue(ora.contains("REGEXP_LIKE("), ora);
 	}
 
 	@Test
@@ -120,7 +94,7 @@ class EntitySqlTest {
 		EntitySql es = EntitySql.of(DemoEntity.class);
 		Assertions.assertThrows(cn.org.rapid_framework.xsql.XsqlException.class,
 				() -> es.page("t;drop", Map.of("limit", 10)));
-		Assertions.assertThrows(IllegalArgumentException.class,
+		Assertions.assertThrows(cn.org.rapid_framework.xsql.XsqlException.class,
 				() -> es.columns("t`x"));
 	}
 
@@ -130,12 +104,16 @@ class EntitySqlTest {
 		@Id
 		private Long id;
 		@jakarta.persistence.Column(name = "del_flag")
-		private String delFlag;
+		private Integer delFlag;
+		@jakarta.persistence.Column(name = "name")
+		private String name;
 
 		public Long getId() { return id; }
 		public void setId(Long id) { this.id = id; }
-		public String getDelFlag() { return delFlag; }
-		public void setDelFlag(String delFlag) { this.delFlag = delFlag; }
+		public Integer getDelFlag() { return delFlag; }
+		public void setDelFlag(Integer delFlag) { this.delFlag = delFlag; }
+		public String getName() { return name; }
+		public void setName(String name) { this.name = name; }
 	}
 
 	@jakarta.persistence.Entity
