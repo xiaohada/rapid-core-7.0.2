@@ -72,6 +72,10 @@ public final class XSqlBuilder {
     /** Assembles data and COUNT SQL from a template and filters. */
     private static Result build(XSqlTemplate tpl, Map<String, Object> raw, boolean withCount, Dialect dialect) {
         Dialect d = dialect == null ? Dialects.getDefault() : dialect;
+        return Dialects.callWith(d, () -> buildUnderDialect(tpl, raw, withCount, d));
+    }
+
+    private static Result buildUnderDialect(XSqlTemplate tpl, Map<String, Object> raw, boolean withCount, Dialect d) {
         Map<String, Object> f = raw == null ? new LinkedHashMap<>() : new LinkedHashMap<>(raw);
 
         int start = intVal(pull(f, "start"), 0);

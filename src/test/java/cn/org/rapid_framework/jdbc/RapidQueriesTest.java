@@ -41,6 +41,15 @@ class RapidQueriesTest {
 	}
 
 	@Test
+	void wrapCount_stripsOffsetFetch() {
+		String tpl = "SELECT id FROM demo WHERE 1=1 ORDER BY id OFFSET 10 ROWS FETCH NEXT 20 ROWS ONLY";
+		String stripped = RapidXsqlBuilder.stripOrderByAndLimit(tpl).toLowerCase();
+		Assertions.assertFalse(stripped.contains("offset"), stripped);
+		Assertions.assertFalse(stripped.contains("fetch"), stripped);
+		Assertions.assertFalse(stripped.contains("order by"), stripped);
+	}
+
+	@Test
 	void pagingKeys_areCaseInsensitiveConcept() {
 		Map<String, Object> f = new LinkedHashMap<>();
 		f.put("Start", 5);

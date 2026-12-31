@@ -32,7 +32,11 @@ public class HSQLDialect extends Dialect {
 	public String getLimitString(String sql, int offset, String offsetPlaceholder, int limit, String limitPlaceholder) {
 		requireLimit(offset);
 		boolean hasOffset = offset > 0;
-		int insert = sql.toLowerCase(Locale.ROOT).indexOf("select") + 6;
+		int selectAt = sql.toLowerCase(Locale.ROOT).indexOf("select");
+		if (selectAt < 0) {
+			throw new IllegalArgumentException("HSQLDialect pagination requires a SELECT statement");
+		}
+		int insert = selectAt + 6;
 		String inject = hasOffset
 				? " limit " + offsetPlaceholder + " " + limitPlaceholder
 				: " top " + limitPlaceholder;

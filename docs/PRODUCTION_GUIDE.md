@@ -58,12 +58,15 @@ mvn clean install
 | KingbaseES (金仓) → `KingbaseDialect` | PostgreSQL LIMIT/OFFSET |
 | GaussDB / openGauss → `GaussDBDialect` / `OpenGaussDialect` | PostgreSQL LIMIT/OFFSET |
 | GaussDB for MySQL → `GaussDBMySQLDialect` | MySQL 8-style LIMIT/OFFSET |
+| Dameng (达梦) → `DamengDialect` | LIMIT/OFFSET (PG-like) |
 | Oracle &lt; 12 / ≥ 12 | ROWNUM vs `OFFSET/FETCH` |
 | SQL Server &lt;9 / 9–10 / ≥11 | TOP / ROW_NUMBER / OFFSET-FETCH |
 | HSQLDB &lt;2 / ≥2 | SELECT LIMIT inject vs trailing LIMIT/OFFSET |
 | DB2 &lt;11 / ≥11 | rownumber wrap vs OFFSET-FETCH |
 
-`RapidQueries` / `EntityDao` / `XSqlBuilder` / `XSqlAutoQuery` all call `Dialect.paginateNamed` or `getLimitString`. Identifier quoting uses `Dialect.quote` (also via `Dialects.setDefault` for `SqlBuildUtils`).
+`RapidQueries` / `EntityDao` / `XSqlBuilder` / `XSqlAutoQuery` all call `Dialect.paginateNamed` or `getLimitString`. Identifier quoting uses `Dialect.quote` via `Dialects.current()` (thread-local while building, else `Dialects.setDefault`). Changing the default clears `EntitySql` caches.
+
+**Remaining caveats:** `REGEXP_` is not portable across PG-family engines; soft-delete flag values are business conventions (`'0'`/`'2'`); SQL Server 2012+ injects `ORDER BY (SELECT NULL)` when ORDER BY is missing so FETCH is legal.
 
 ### RapidQueries
 

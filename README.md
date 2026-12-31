@@ -12,7 +12,7 @@ All SQL values are bound through parameters; table, column and sort identifiers 
 | Spring Boot | 4.x (host provides `spring-core`, `spring-beans`, `spring-context`, `spring-jdbc`) |
 | JPA annotations | `jakarta.persistence-api` (`@Table`, `@Column`, ...) |
 | Other provided | `commons-lang3`, `commons-beanutils:1.9.4`, `jakarta.validation-api`, `slf4j-api` |
-| Databases | MySQL 5.7/8, MariaDB, PostgreSQL, Oracle 11g/12c+, SQL Server, DB2, H2, HSQLDB, Derby, Sybase; China: OceanBase (MySQL/Oracle mode), KingbaseES, GaussDB/openGauss |
+| Databases | MySQL 5.7/8, MariaDB, PostgreSQL, Oracle 11g/12c+, SQL Server, DB2, H2, HSQLDB, Derby, Sybase; China: OceanBase, KingbaseES, GaussDB/openGauss, Dameng |
 
 ```xml
 <dependency>
@@ -59,6 +59,7 @@ EntityDao.of(namedJdbc, User.class, new OceanBaseMySQLDialect());
 | `kingbase` (金仓) | `LIMIT/OFFSET` | `"` |
 | `gaussdb` / `opengauss` | `LIMIT/OFFSET` | `"` |
 | `gaussdb_mysql` | `LIMIT/OFFSET` | `` ` `` |
+| `dameng` / `dm` (达梦) | `LIMIT/OFFSET` | `"` |
 | PostgreSQL / H2 / HSQLDB 2 | `LIMIT count OFFSET offset` | `"` |
 | Oracle 11g | ROWNUM wrap | `"` |
 | Oracle 12c+ | `OFFSET/FETCH` | `"` |
@@ -69,6 +70,8 @@ EntityDao.of(namedJdbc, User.class, new OceanBaseMySQLDialect());
 | DB2 classic / HSQLDB 1.x | rownumber / SELECT LIMIT | `"` |
 
 Same product, different versions/modes are **not** interchangeable (MySQL 5.7 vs 8; OceanBase MySQL vs Oracle mode). Auto-detect uses JDBC product name, major version, and URL hints.
+
+**Known limits:** `REGEXP_` filters are MySQL/MariaDB/OceanBase-MySQL oriented; soft-delete uses string `'0'`/`'2'` conventions; legacy SQL Server/Sybase `TOP` cannot page with offset.
 
 ## Quick start
 

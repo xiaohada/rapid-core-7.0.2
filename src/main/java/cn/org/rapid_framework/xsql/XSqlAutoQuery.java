@@ -34,6 +34,12 @@ public final class XSqlAutoQuery {
 			String defaultOrderBy, Map<String, Object> filters, Dialect dialect) {
 		requireEntity(entityClass);
 		Dialect d = dialect == null ? Dialects.getDefault() : dialect;
+		return Dialects.callWith(d, () -> pageUnderDialect(entityClass, alias, selectSql, fromSql, defaultOrderBy,
+				filters, d));
+	}
+
+	private static Result pageUnderDialect(Class<?> entityClass, String alias, String selectSql, String fromSql,
+			String defaultOrderBy, Map<String, Object> filters, Dialect d) {
 		Map<String, Object> f = filters == null ? new LinkedHashMap<>() : new LinkedHashMap<>(filters);
 		int start = intVal(pull(f, "start"), 0);
 		int limit = intVal(pull(f, "limit"), DEFAULT_LIMIT);

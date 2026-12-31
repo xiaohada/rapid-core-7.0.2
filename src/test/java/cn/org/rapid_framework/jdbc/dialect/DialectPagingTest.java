@@ -90,8 +90,26 @@ class DialectPagingTest {
 		Assertions.assertTrue(new KingbaseDialect().getLimitString(SQL, 5, 10).endsWith("LIMIT 10 OFFSET 5"));
 		Assertions.assertTrue(new GaussDBDialect().getLimitString(SQL, 5, 10).endsWith("LIMIT 10 OFFSET 5"));
 		Assertions.assertTrue(new OpenGaussDialect().getLimitString(SQL, 5, 10).endsWith("LIMIT 10 OFFSET 5"));
+		Assertions.assertTrue(new DamengDialect().getLimitString(SQL, 5, 10).endsWith("LIMIT 10 OFFSET 5"));
 		Assertions.assertEquals('`', new OceanBaseMySQLDialect().openQuote());
 		Assertions.assertEquals('"', new KingbaseDialect().openQuote());
 		Assertions.assertEquals('"', new GaussDBDialect().openQuote());
+	}
+
+	@Test
+	void sqlServer2012_injectsOrderByWhenMissing() {
+		String noOrder = new SQLServer2012Dialect().getLimitString("SELECT id FROM t", 0, 10);
+		Assertions.assertTrue(noOrder.contains("ORDER BY (SELECT NULL)"), noOrder);
+		Assertions.assertTrue(noOrder.contains("OFFSET"), noOrder);
+	}
+
+	@Test
+	void dialects_callWith_switchesQuoteStyle() {
+		String mysql = Dialects.callWith(new MySQL8Dialect(),
+				() -> Dialects.current().quote("name"));
+		String pg = Dialects.callWith(new KingbaseDialect(),
+				() -> Dialects.current().quote("name"));
+		Assertions.assertEquals("`name`", mysql);
+		Assertions.assertEquals("\"name\"", pg);
 	}
 }

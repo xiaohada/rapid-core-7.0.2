@@ -7,8 +7,11 @@ class DialectResolverTest {
 
 	@Test
 	void fromName_aliases() {
+		Assertions.assertInstanceOf(MySQL8Dialect.class, DialectResolver.fromName("mysql"));
 		Assertions.assertInstanceOf(MySQL57Dialect.class, DialectResolver.fromName("mysql57"));
 		Assertions.assertInstanceOf(MySQL8Dialect.class, DialectResolver.fromName("mysql8"));
+		Assertions.assertInstanceOf(DamengDialect.class, DialectResolver.fromName("dameng"));
+		Assertions.assertInstanceOf(DamengDialect.class, DialectResolver.fromName("dm8"));
 		Assertions.assertInstanceOf(MariaDBDialect.class, DialectResolver.fromName("mariadb"));
 		Assertions.assertInstanceOf(PostgreSQLDialect.class, DialectResolver.fromName("postgres"));
 		Assertions.assertInstanceOf(Oracle12cDialect.class, DialectResolver.fromName("oracle12c"));
@@ -64,6 +67,8 @@ class DialectResolverTest {
 				DialectResolver.fromProduct("openGauss", 5, 0));
 		Assertions.assertInstanceOf(GaussDBMySQLDialect.class,
 				DialectResolver.fromProduct("GaussDB", 8, 0, "jdbc:gaussdb:mysql://127.0.0.1:3306/db", "GaussDB JDBC Driver"));
+		Assertions.assertInstanceOf(DamengDialect.class,
+				DialectResolver.fromProduct("DM DBMS", 8, 1, "jdbc:dm://127.0.0.1:5236", "DmJdbcDriver"));
 	}
 
 	@Test

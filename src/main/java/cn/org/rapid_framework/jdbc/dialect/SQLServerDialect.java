@@ -43,6 +43,9 @@ public class SQLServerDialect extends Dialect {
 	static int getAfterSelectInsertPoint(String sql) {
 		String lower = sql.toLowerCase(Locale.ROOT);
 		int selectIndex = lower.indexOf("select");
+		if (selectIndex < 0) {
+			throw new IllegalArgumentException("SQLServerDialect pagination requires a SELECT statement");
+		}
 		int selectDistinctIndex = lower.indexOf("select distinct");
 		return selectIndex + (selectDistinctIndex == selectIndex ? 15 : 6);
 	}

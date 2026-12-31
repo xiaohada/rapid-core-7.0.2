@@ -26,9 +26,14 @@ public final class RapidXsqlBuilder {
 			Pattern.CASE_INSENSITIVE);
 	private static final Pattern SAFE_PARAM = Pattern.compile("^[A-Za-z_][A-Za-z0-9_]*$");
 	private static final Pattern ORDER_OR_LIMIT_BLOCK = Pattern.compile(
-			"(?i)^\\s*(?:order\\s+by|limit)\\b[\\s\\S]*$");
+			"(?i)^\\s*(?:order\\s+by|limit|offset|fetch)\\b[\\s\\S]*$");
 	private static final Pattern ORDER_BY_CLAUSE = Pattern.compile("(?i)(?<=\\s)order\\s+by\\b[^\\r\\n;\\u0000]*");
 	private static final Pattern LIMIT_CLAUSE = Pattern.compile("(?i)(?<=\\s)limit\\b[^\\r\\n;\\u0000]*");
+	/** ANSI / SQL Server / Oracle 12c style: OFFSET … [ROWS] [FETCH …] */
+	private static final Pattern OFFSET_FETCH_CLAUSE = Pattern.compile(
+			"(?i)(?<=\\s)offset\\b[^\\r\\n;\\u0000]*?(?:fetch\\b[^\\r\\n;\\u0000]*)?");
+	private static final Pattern FETCH_ONLY_CLAUSE = Pattern.compile(
+			"(?i)(?<=\\s)fetch\\s+(?:first|next)\\b[^\\r\\n;\\u0000]*");
 	private static final Set<String> SORT_DENY = Set.of("select", "insert", "update", "delete", "drop", "alter",
 			"truncate", "union", "exec", "execute", "into", "from", "where", "or", "and", "sleep", "benchmark");
 
@@ -250,6 +255,8 @@ public final class RapidXsqlBuilder {
 
 		String s = ORDER_BY_CLAUSE.matcher(masked.toString()).replaceAll(" ");
 		s = LIMIT_CLAUSE.matcher(s).replaceAll(" ");
+		s = OFFSET_FETCH_CLAUSE.matcher(s).replaceAll(" ");
+		s = FETCH_ONLY_CLAUSE.matcher(s).replaceAll(" ");
 		for (int i = 0; i < blocks.size(); i++) {
 			s = s.replace("\u0000" + i + "\u0000", "/~" + blocks.get(i) + "~/");
 		}

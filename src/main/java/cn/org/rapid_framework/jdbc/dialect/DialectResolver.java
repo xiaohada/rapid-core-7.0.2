@@ -20,6 +20,7 @@ import java.util.Objects;
  *   <li>OceanBase → MySQL mode by default; Oracle mode when URL/driver hints say so</li>
  *   <li>KingbaseES → PostgreSQL-compatible {@link KingbaseDialect}</li>
  *   <li>GaussDB / openGauss → {@link GaussDBDialect}; GaussDB-for-MySQL → {@link GaussDBMySQLDialect}</li>
+ *   <li>Dameng (达梦) → {@link DamengDialect}</li>
  * </ul>
  */
 public final class DialectResolver {
@@ -34,8 +35,8 @@ public final class DialectResolver {
 		}
 		String n = name.trim().toLowerCase(Locale.ROOT).replace('-', '_').replace(' ', '_');
 		return switch (n) {
-			case "mysql", "mysql57", "mysql_57", "mysql5", "mysql5_7", "mysql_5_7" -> new MySQL57Dialect();
-			case "mysql8", "mysql_8", "mysql80", "mysql_8_0" -> new MySQL8Dialect();
+			case "mysql", "mysql8", "mysql_8", "mysql80", "mysql_8_0" -> new MySQL8Dialect();
+			case "mysql57", "mysql_57", "mysql5", "mysql5_7", "mysql_5_7" -> new MySQL57Dialect();
 			case "mariadb", "maria" -> new MariaDBDialect();
 			case "postgresql", "postgres", "pg" -> new PostgreSQLDialect();
 			case "oracle", "oracle11", "oracle11g", "oracle_11g" -> new OracleDialect();
@@ -59,8 +60,9 @@ public final class DialectResolver {
 			case "gaussdb", "gauss", "huawei_gauss", "huawei_gaussdb" -> new GaussDBDialect();
 			case "opengauss", "open_gauss" -> new OpenGaussDialect();
 			case "gaussdb_mysql", "gauss_mysql", "gaussdb_for_mysql" -> new GaussDBMySQLDialect();
+			case "dameng", "dm", "dm8", "达梦" -> new DamengDialect();
 			default -> throw new IllegalArgumentException(
-					"Unknown dialect '" + name + "'. Use e.g. mysql8, oceanbase, oceanbase_oracle, kingbase, gaussdb, opengauss, gaussdb_mysql, postgresql, oracle12c, sqlserver2012");
+					"Unknown dialect '" + name + "'. Use e.g. mysql8, mysql57, oceanbase, kingbase, gaussdb, dameng, postgresql, oracle12c, sqlserver2012");
 		};
 	}
 
@@ -122,6 +124,10 @@ public final class DialectResolver {
 				return new GaussDBMySQLDialect();
 			}
 			return new GaussDBDialect();
+		}
+		if (p.contains("dm dbms") || p.equals("dm") || p.startsWith("dm ") || p.contains("dameng")
+				|| hint.contains(":dm://") || hint.contains("dameng")) {
+			return new DamengDialect();
 		}
 
 		if (p.contains("mariadb")) {

@@ -35,7 +35,11 @@ public class SybaseDialect extends Dialect {
 		String lim = limitPlaceholder != null && !limitPlaceholder.startsWith(":")
 				? limitPlaceholder : Integer.toString(limit);
 		String lower = sql.toLowerCase(Locale.ROOT);
-		int insert = lower.indexOf("select") + 6;
+		int selectAt = lower.indexOf("select");
+		if (selectAt < 0) {
+			throw new IllegalArgumentException("SybaseDialect pagination requires a SELECT statement");
+		}
+		int insert = selectAt + 6;
 		return new StringBuilder(sql.length() + 16).append(sql).insert(insert, " top " + lim).toString();
 	}
 
@@ -43,7 +47,11 @@ public class SybaseDialect extends Dialect {
 	public LimitSql paginateNamed(String sql, int offset, int limit) {
 		requireLimit(offset);
 		String lower = sql.toLowerCase(Locale.ROOT);
-		int insert = lower.indexOf("select") + 6;
+		int selectAt = lower.indexOf("select");
+		if (selectAt < 0) {
+			throw new IllegalArgumentException("SybaseDialect pagination requires a SELECT statement");
+		}
+		int insert = selectAt + 6;
 		String out = new StringBuilder(sql.length() + 16).append(sql).insert(insert, " top " + limit).toString();
 		Map<String, Object> binds = new LinkedHashMap<>();
 		binds.put(LIMIT_KEY, limit);

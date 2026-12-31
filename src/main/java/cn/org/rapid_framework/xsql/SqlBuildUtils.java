@@ -580,7 +580,7 @@ public final class SqlBuildUtils {
 		if (ident == null || !SAFE_IDENT.matcher(ident).matches()) {
 			throw new XsqlException("invalid SQL identifier: " + ident);
 		}
-		return cn.org.rapid_framework.jdbc.dialect.Dialects.getDefault().quote(ident);
+		return cn.org.rapid_framework.jdbc.dialect.Dialects.current().quote(ident);
 	}
 
 	private static boolean truthy(Object v) {
