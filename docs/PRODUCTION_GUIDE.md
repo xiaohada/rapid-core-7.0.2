@@ -30,23 +30,43 @@ mvn clean install
 | Package | Role | Production |
 |---|---|---|
 | `cn.org.rapid_framework.xsql` | Dynamic SQL engines | Yes |
+| `cn.org.rapid_framework.jdbc` | `RapidQueries` named-SQL facade | Yes |
 | `cn.org.rapid_framework.jdbc.lob` | BLOB/CLOB/JSON bind + row normalize | Yes |
 | `cn.org.rapid_framework.jdbc.dialect` | Pagination dialects | Yes |
 | `cn.org.rapid_framework.jdbc.sqlgenerator` | Entity → CRUD SQL | Yes |
-| `cn.org.rapid_framework.jdbc.entity` | `EntitySql` facade | Yes |
+| `cn.org.rapid_framework.jdbc.entity` | `EntitySql` / `EntityDao` | Yes |
+| `cn.org.rapid_framework.spring` | `@Import` + Boot auto-config | Yes |
 | `cn.org.rapid_framework.page` / `util.page` | Page models | Yes |
 | `beanutils` / `lang` / `util` | Helpers | Optional |
 
-### JPA coverage (`MetadataCreateUtils` / `EntitySql`)
+### Spring Boot wiring
 
-Supported: `@Table`, `@Entity`, `@Id`, `@GeneratedValue`, `@Column`, `@Transient`, `@Version`, `@Lob`, `@Enumerated`, `@JoinColumn` (scalar FK name only).  
-Not supported: association expansion, `@Embedded`, inheritance mapping — use `XSqlTemplate` JOIN/BATCH instead.
+- **Boot 4**: `RapidCoreAutoConfiguration` registers `RapidXsqlBuilder` + `RapidQueries` when a `NamedParameterJdbcTemplate` bean exists (`ConditionalOnMissingBean`).
+- **Plain Spring**: `@Import(RapidCoreConfiguration.class)`.
+- **Manual**: `RapidQueries.of(namedJdbc)`.
+
+### RapidQueries
 
 ```java
-EntitySql es = EntitySql.of(AgvUnit.class);
-namedJdbc.update(es.insertSelective(unit).sql(), es.insertSelective(unit).params());
-var page = es.page(Map.of("LK_unitSn", "CTU", "limit", 20));
-/* Single-PK predicates use named binds: WHERE id = :id (same for softDeleteByPk) */
+RapidQueries q = RapidQueries.of(namedJdbc);
+q.queryForList(template, filters);
+q.query(template, filters, MyRow.class);
+q.count(template, filters);
+RapidQueries.PageResult page = q.page(template, filters); // consumes start/limit, cap 500
+```
+
+### EntityDao / EntitySql
+
+Supported JPA: `@Table`, `@Entity`, `@Id`, `@GeneratedValue`, `@Column`, `@Transient`, `@Version`, `@Lob`, `@Enumerated`, `@JoinColumn` (scalar FK name only).  
+Not supported: association expansion, `@Embedded`, inheritance — use `XSqlTemplate` JOIN/BATCH instead.
+
+```java
+EntityDao<AgvUnit> dao = EntityDao.of(namedJdbc, AgvUnit.class);
+dao.insertSelective(unit);
+Optional<AgvUnit> one = dao.findById(id);
+EntityDao.Page<AgvUnit> page = dao.page(Map.of("LK_unitSn", "CTU", "limit", 20));
+
+EntitySql es = EntitySql.of(AgvUnit.class); // SQL only; you run JDBC
 ```
 
 All PK predicates use **named** binds (`WHERE id = :id`), including soft delete. Table aliases must be safe SQL identifiers.

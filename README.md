@@ -22,11 +22,42 @@ All SQL values are bound through parameters; table, column and sort identifiers 
 </dependency>
 ```
 
-## Quick start
+## Install
 
-### Named-parameter engine (`NamedParameterJdbcTemplate`)
+```bash
+git clone https://github.com/xiaohada/rapid-core-7.0.2.git
+cd rapid-core-7.0.2
+mvn clean install
+```
+
+Then depend on the local Maven artifact (or copy `target/rapid-core-7.0.2.jar`). The build also attaches `-sources` and `-javadoc` jars.
+
+## Spring Boot wiring
+
+On Boot 4, `RapidQueries` is auto-configured when a `NamedParameterJdbcTemplate` bean exists (via `META-INF/spring/...AutoConfiguration.imports`). Override or disable by defining your own `@Bean`.
+
+Plain Spring (no Boot auto-config):
 
 ```java
+@Import(cn.org.rapid_framework.spring.RapidCoreConfiguration.class)
+```
+
+Manual bean:
+
+```java
+@Bean
+RapidQueries rapidQueries(NamedParameterJdbcTemplate namedJdbc) {
+    return RapidQueries.of(namedJdbc);
+}
+```
+
+## Quick start
+
+### RapidQueries (recommended named-SQL facade)
+
+```java
+@Autowired RapidQueries queries;
+
 String template = """
     SELECT id, code, name FROM wms_item WHERE del_flag = '0'
     /~ AND warehouse_id = {S_warehouseId} ~/
@@ -39,17 +70,49 @@ Map<String, Object> filters = SqlBuildUtils.filtersOf(
         "S_warehouseId", 3,
         "LK_name", "bolt",
         "IN_ids", List.of(101, 102, 103),
-        "sortColumns", "code asc");
+        "sortColumns", "code asc",
+        "start", 0,
+        "limit", 20);
 
+List<Map<String, Object>> rows = queries.queryForList(template, filters);
+RapidQueries.PageResult page = queries.page(template, filters); // total + LIMIT
+int total = queries.count(template, filters);
+```
+
+Low-level builder (same engine):
+
+```java
 RapidXsqlBuilder.FilterResult fr = new RapidXsqlBuilder().generate(template, filters);
-List<Map<String, Object>> rows = namedJdbc.queryForList(
-        fr.xsql(), new MapSqlParameterSource(fr.acceptedFilters()));
+namedJdbc.queryForList(fr.xsql(), new MapSqlParameterSource(fr.acceptedFilters()));
 ```
 
 - `/~ ... ~/` blocks are included only when all referenced `{param}` values are non-empty.
 - `{param}` becomes `:param` in the bind map. Optional conditions must stay inside `/~ ... ~/`; a missing parameter outside a block throws `XsqlException`.
 - `[sortColumns]` is replaced after sanitization; default is `id desc`.
 - `RapidXsqlBuilder.wrapCount(template)` removes ORDER BY / LIMIT and wraps the fragment in `SELECT COUNT(*) FROM (...) __cnt`.
+
+### EntityDao (typed CRUD + page)
+
+```java
+EntityDao<AgvUnit> units = EntityDao.of(namedJdbc, AgvUnit.class);
+units.insertSelective(unit);
+Optional<AgvUnit> one = units.findById(1L);
+EntityDao.Page<AgvUnit> page = units.page(Map.of("LK_unitSn", "CTU", "limit", 20));
+```
+
+Or SQL-only via `EntitySql` when you want to keep control of the JDBC call:
+
+```java
+EntitySql es = EntitySql.of(AgvUnit.class);
+namedJdbc.update(es.insertSelective(unit).sql(),
+        new MapSqlParameterSource(es.insertSelective(unit).params()));
+```
+
+- CRUD (including selective INSERT/UPDATE) uses **named** parameters everywhere, including single-PK predicates (`WHERE id = :id`) and `softDeleteByPk()`.
+- When `del_flag` / `deleted` / `is_deleted` exists, `page` / soft-delete apply soft-delete semantics.
+- Table aliases must be safe identifiers (e.g. `t`); unsafe aliases throw.
+
+Supported JPA annotations: `@Table`, `@Entity`, `@Id`, `@GeneratedValue`, `@Column`, `@Transient`, `@Version`, `@Lob`, `@Enumerated`, `@JoinColumn` (scalar FK column only).
 
 ### Template registry engine (`JdbcTemplate`, `?` binders)
 
@@ -70,20 +133,6 @@ List<Map<String, Object>> rows = jdbc.queryForList(r.sql(), r.args().toArray())
 ```
 
 Unregistered filter keys, sort fields and links are ignored or rejected. `limit` is capped at 500; batch link parent keys are capped at `XSqlBuilder.maxLinkIds()` (500).
-
-### Entity facade
-
-```java
-EntitySql es = EntitySql.of(AgvUnit.class);
-namedJdbc.update(es.insertSelective(unit).sql(), es.insertSelective(unit).params());
-XSqlAutoQuery.Result page = es.page(Map.of("LK_unitSn", "CTU", "limit", 20));
-```
-
-- CRUD (including selective INSERT/UPDATE) uses **named** parameters everywhere, including single-PK predicates (`WHERE id = :id`) and `softDeleteByPk()`.
-- When `del_flag` / `deleted` / `is_deleted` exists, `page` / soft-delete apply soft-delete semantics.
-- Table aliases must be safe identifiers (e.g. `t`); unsafe aliases throw.
-
-Supported JPA annotations: `@Table`, `@Entity`, `@Id`, `@GeneratedValue`, `@Column`, `@Transient`, `@Version`, `@Lob`, `@Enumerated`, `@JoinColumn` (scalar FK column only).
 
 ## Filter prefixes
 
@@ -120,7 +169,7 @@ Control keys: `start`, `limit`, `sortColumns` / `sort_columns`, `orderName`, `or
 mvn clean install
 ```
 
-23 offline unit tests, no database required. Produces `rapid-core-7.0.2.jar` and `rapid-core-7.0.2-sources.jar`.
+Offline unit tests, no database required. Produces `rapid-core-7.0.2.jar`, `-sources.jar`, and `-javadoc.jar`.
 
 See [PRODUCTION_GUIDE.md](docs/PRODUCTION_GUIDE.md) for the full API guide.
 
