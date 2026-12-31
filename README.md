@@ -1,8 +1,26 @@
 # rapid-core 7.0.2
 
-Xsql dynamic SQL and JDBC toolkit for **JDK 21 / Spring Boot 4 / Jakarta EE**.
+[![Java](https://img.shields.io/badge/Java-21+-orange)](https://openjdk.org/)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.x-green)](https://spring.io/projects/spring-boot)
+[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+[![GitHub stars](https://img.shields.io/github/stars/xiaohada/rapid-core-7.0.2?style=social)](https://github.com/xiaohada/rapid-core-7.0.2)
 
-Values are always bound as parameters; table/column/sort identifiers are whitelisted. Legacy high-risk surfaces (SSRF, session deserialization, DB-backed templates) are removed.
+**Secure Xsql dynamic SQL + JDBC toolkit for JDK 21 / Spring Boot 4 / Jakarta EE.**
+
+面向生产的安全动态 SQL：参数绑定、排序白名单、多库分页方言（含达梦 / 金仓 / OceanBase / GaussDB），5 分钟接入 Boot 4。
+
+⭐ **If this saves you time, star the repo** — it helps others find a safer JDBC/Xsql stack.
+
+| Why | What you get |
+|---|---|
+| Safer by default | Values as `:param` / `?`; sort & identifiers sanitized; LIKE escaped + `ESCAPE '\'` |
+| Boot 4 ready | Auto-config on `NamedParameterJdbcTemplate` + dialect |
+| Multi-DB | MySQL 5.7/8, MariaDB, PG, Oracle, SQL Server, DB2, H2… + **Dameng / Kingbase / OceanBase / GaussDB** |
+| Two APIs | `RapidQueries` (template) · `EntityDao` (JPA-annotated query/page/soft-delete) |
+
+Full notes: [PRODUCTION_GUIDE.md](docs/PRODUCTION_GUIDE.md)
+
+---
 
 ## Requirements
 
@@ -181,8 +199,6 @@ List<Map<String, Object>> rows = jdbc.queryForList(r.sql(), r.args().toArray())
 | Identifiers | Validated before SQL |
 | LIKE | `%` `_` `\` escaped + `ESCAPE '\'` on generated predicates |
 | Limits | `IN` 10000, `limit` 500, link parents 500 |
-
-Full API notes: [PRODUCTION_GUIDE.md](docs/PRODUCTION_GUIDE.md).
 
 ## Build
 
