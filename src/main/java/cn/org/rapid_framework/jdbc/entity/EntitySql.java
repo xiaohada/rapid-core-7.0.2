@@ -17,10 +17,15 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 
-/** Entity-first CRUD and query SQL facade. */
+/**
+ * Entity-first CRUD and query SQL facade for {@code NamedParameterJdbcTemplate}.
+ * Table/column identifiers from JPA metadata are validated; aliases must be safe SQL identifiers.
+ */
 public final class EntitySql {
 
+	private static final Pattern SAFE_ALIAS = Pattern.compile("^[A-Za-z_][A-Za-z0-9_]*$");
 	private static final ConcurrentHashMap<Class<?>, EntitySql> CACHE = new ConcurrentHashMap<>();
 
 	private final Class<?> entityClass;
@@ -158,13 +163,18 @@ public final class EntitySql {
 		return generator.getDeleteByPkSql();
 	}
 
-	/** Logical delete SQL when a delete flag column exists, else physical delete. */
+	/**
+	 * Logical delete SQL when a delete-flag column exists ({@code del_flag}/{@code deleted}/{@code is_deleted}),
+	 * otherwise falls back to physical {@link #deleteByPk()}. Uses a named PK bind for
+	 * {@code NamedParameterJdbcTemplate}.
+	 */
 	public String softDeleteByPk() {
 		if (softDeleteColumn == null) {
 			return deleteByPk();
 		}
 		Column pk = singlePk();
-		return "UPDATE " + tableName() + " SET " + softDeleteColumn + " = '2' WHERE " + pk.getSqlName() + " = ?";
+		return "UPDATE " + tableName() + " SET " + softDeleteColumn + " = '2' WHERE "
+				+ pk.getSqlName() + " = :" + pk.getPropertyName();
 	}
 
 	public String selectByPk() {
@@ -181,7 +191,7 @@ public final class EntitySql {
 
 	/** Builds a RapidXsql template with S_/LK_/IN_ blocks for non-PK columns. */
 	public String namedQueryTemplate(String alias) {
-		String a = (alias == null || alias.isBlank()) ? "t" : alias;
+		String a = safeAlias(alias);
 		StringBuilder sb = new StringBuilder();
 		sb.append("SELECT ").append(columns(a)).append("\nFROM ").append(tableName()).append(' ').append(a);
 		sb.append("\nWHERE 1=1\n");
@@ -232,7 +242,7 @@ public final class EntitySql {
 	}
 
 	public XSqlAutoQuery.Result page(String alias, Map<String, Object> filters) {
-		String a = (alias == null || alias.isBlank()) ? "t" : alias;
+		String a = safeAlias(alias);
 		Map<String, Object> f = filters == null ? new LinkedHashMap<>() : new LinkedHashMap<>(filters);
 		String from = tableName() + " " + a;
 		if (softDeleteColumn != null) {
@@ -286,6 +296,17 @@ public final class EntitySql {
 			throw new IllegalStateException(tableName() + " requires single primary key");
 		}
 		return pks.get(0);
+	}
+
+	/** Null/blank becomes {@code t}; otherwise must be a simple SQL identifier. */
+	private static String safeAlias(String alias) {
+		if (alias == null || alias.isBlank()) {
+			return "t";
+		}
+		if (!SAFE_ALIAS.matcher(alias).matches()) {
+			throw new cn.org.rapid_framework.xsql.XsqlException("invalid table alias: " + alias);
+		}
+		return alias;
 	}
 
 	private String softDeleteClause(String alias) {

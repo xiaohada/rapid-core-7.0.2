@@ -95,6 +95,49 @@ class EntitySqlTest {
 		Assertions.assertEquals("n2", sp.params().get("name"));
 	}
 
+	@Test
+	void selectDeleteByPk_useNamedPlaceholders() {
+		EntitySql es = EntitySql.of(DemoEntity.class);
+		String select = es.selectByPk();
+		String delete = es.deleteByPk();
+		Assertions.assertTrue(select.contains("id = :id"), select);
+		Assertions.assertFalse(select.contains("= ?"), select);
+		Assertions.assertTrue(delete.contains("id = :id"), delete);
+		Assertions.assertFalse(delete.contains("= ?"), delete);
+	}
+
+	@Test
+	void softDeleteByPk_usesNamedPlaceholder_whenDelFlagPresent() {
+		EntitySql es = EntitySql.of(SoftDemo.class);
+		String sql = es.softDeleteByPk();
+		Assertions.assertTrue(sql.contains("del_flag = '2'"), sql);
+		Assertions.assertTrue(sql.contains("id = :id"), sql);
+		Assertions.assertFalse(sql.contains("= ?"), sql);
+	}
+
+	@Test
+	void page_rejectsUnsafeAlias() {
+		EntitySql es = EntitySql.of(DemoEntity.class);
+		Assertions.assertThrows(cn.org.rapid_framework.xsql.XsqlException.class,
+				() -> es.page("t;drop", Map.of("limit", 10)));
+		Assertions.assertThrows(IllegalArgumentException.class,
+				() -> es.columns("t`x"));
+	}
+
+	@jakarta.persistence.Entity
+	@jakarta.persistence.Table(name = "soft_demo")
+	public static class SoftDemo {
+		@Id
+		private Long id;
+		@jakarta.persistence.Column(name = "del_flag")
+		private String delFlag;
+
+		public Long getId() { return id; }
+		public void setId(Long id) { this.id = id; }
+		public String getDelFlag() { return delFlag; }
+		public void setDelFlag(String delFlag) { this.delFlag = delFlag; }
+	}
+
 	@jakarta.persistence.Entity
 	@jakarta.persistence.Table(name = "demo_entity")
 	public static class DemoEntity {

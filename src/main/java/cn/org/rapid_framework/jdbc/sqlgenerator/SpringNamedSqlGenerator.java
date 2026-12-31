@@ -12,16 +12,17 @@ import cn.org.rapid_framework.jdbc.sqlgenerator.metadata.Column;
 import cn.org.rapid_framework.jdbc.sqlgenerator.metadata.Table;
 
 /**
- * Utility for generating named-parameter SQL statements for Spring.
- * @see Table
- * @author badqiu
+ * Generates CRUD SQL with Spring named parameters ({@code :propertyName}) for a {@link Table}.
+ * Suitable for {@code NamedParameterJdbcTemplate}. Selective INSERT/UPDATE accept optional
+ * property whitelists so null fields do not overwrite database defaults.
  *
+ * @see Table
+ * @see SqlGenerator
  */
-public class SpringNamedSqlGenerator implements SqlGenerator{
-	Table table;
+public class SpringNamedSqlGenerator implements SqlGenerator {
+	private final Table table;
 
 	public SpringNamedSqlGenerator(Table table) {
-		super();
 		this.table = table;
 	}
 
@@ -220,24 +221,36 @@ public class SpringNamedSqlGenerator implements SqlGenerator{
 	}
 
 	public String getColumnsSql(String columnPrefix) {
-		String realPrefix = StringUtils.isEmpty(columnPrefix) ? "" : columnPrefix+".";
+		String realPrefix = "";
+		if (StringUtils.isNotEmpty(columnPrefix)) {
+			if (!columnPrefix.matches("^[A-Za-z_][A-Za-z0-9_]*$")) {
+				throw new IllegalArgumentException("invalid column prefix/alias: " + columnPrefix);
+			}
+			realPrefix = columnPrefix + ".";
+		}
 		StringBuilder sb = new StringBuilder();
-		for(int i = 0; i < getColumns().size(); i++) {
+		for (int i = 0; i < getColumns().size(); i++) {
 			Column c = getColumns().get(i);
-			sb.append(realPrefix+c.getSqlName()+" " + c.getPropertyName());
-			if(i < getColumns().size() - 1)
-				sb.append(",");
+			sb.append(realPrefix).append(c.getSqlName()).append(' ').append(c.getPropertyName());
+			if (i < getColumns().size() - 1) {
+				sb.append(',');
+			}
 		}
 		return sb.toString();
 	}
 	
+	/** Named bind placeholder, e.g. {@code :userId}. */
 	protected String getColumnPlaceholder(Column c) {
-		return ":"+c.getPropertyName();
+		return ":" + c.getPropertyName();
 	}
 
+	/**
+	 * Single-PK WHERE fragment using a named parameter (same style as composite PK).
+	 * Example: {@code user_id = :userId}
+	 */
 	protected String getSinglePrimaryKeyWhere() {
 		Column c = getPrimaryKeyColumns().get(0);
-		return c.getSqlName()+" = ?";
+		return c.getSqlName() + " = " + getColumnPlaceholder(c);
 	}
 
 	private void checkIsSinglePrimaryKey() {

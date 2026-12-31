@@ -73,7 +73,10 @@ EntitySql.SqlParams upd = es.updateSelective(unit); // 仅非空非主键列
 namedJdbc.update(upd.sql(), upd.params());
 var page = es.page(Map.of("LK_unitSn", "CTU", "limit", 20)); // 自动 SELECT/WHERE/COUNT
 var fr = es.namedQuery(Map.of("S_status", "DONE", "sortColumns", "id desc"));
+/* 单主键也统一命名参数：SELECT/DELETE ... WHERE id = :id；softDeleteByPk 同理 */
 ```
+
+英文版指南：[PRODUCTION_GUIDE.en.md](PRODUCTION_GUIDE.en.md)。
 
 Dao 分页 COUNT 可用：
 

@@ -79,6 +79,10 @@ namedJdbc.update(es.insertSelective(unit).sql(), es.insertSelective(unit).params
 XSqlAutoQuery.Result page = es.page(Map.of("LK_unitSn", "CTU", "limit", 20));
 ```
 
+- CRUD (including selective INSERT/UPDATE) uses **named** parameters everywhere, including single-PK predicates (`WHERE id = :id`) and `softDeleteByPk()`.
+- When `del_flag` / `deleted` / `is_deleted` exists, `page` / soft-delete apply soft-delete semantics.
+- Table aliases must be safe identifiers (e.g. `t`); unsafe aliases throw.
+
 Supported JPA annotations: `@Table`, `@Entity`, `@Id`, `@GeneratedValue`, `@Column`, `@Transient`, `@Version`, `@Lob`, `@Enumerated`, `@JoinColumn` (scalar FK column only).
 
 ## Filter prefixes
@@ -116,9 +120,9 @@ Control keys: `start`, `limit`, `sortColumns` / `sort_columns`, `orderName`, `or
 mvn clean install
 ```
 
-20 offline unit tests, no database required. Produces `rapid-core-7.0.2.jar` and `rapid-core-7.0.2-sources.jar`.
+23 offline unit tests, no database required. Produces `rapid-core-7.0.2.jar` and `rapid-core-7.0.2-sources.jar`.
 
-See [PRODUCTION_GUIDE.md](docs/PRODUCTION_GUIDE.md) for the full API guide and [README.md](README.md) for the Chinese version.
+See [PRODUCTION_GUIDE.en.md](docs/PRODUCTION_GUIDE.en.md) (English) / [PRODUCTION_GUIDE.md](docs/PRODUCTION_GUIDE.md) (Chinese) for the full API guide, and [README.md](README.md) for the Chinese README.
 
 ## License
 

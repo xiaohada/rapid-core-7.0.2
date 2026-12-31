@@ -26,32 +26,32 @@ public interface SqlGenerator {
 	public String getInsertSql();
 
 	/**
-	 * Tables with a single primary key use a fixed "?" placeholder; composite keys use each column propertyName as a named parameter.
+	 * UPDATE by primary key. All bind sites use Spring named parameters ({@code :propertyName}),
+	 * including single-PK and composite-PK WHERE clauses.
 	 *
 	 * <pre>
-	 * Single PK: UPDATE user SET (user_id = :userId,user_name = :userName ) WHERE user_id = ?
-	 * Composite PK: UPDATE user SET (user_id = :userId,user_name = :userName ) WHERE user_id = :userId AND group_id = :groupId
+	 * Single PK: UPDATE user SET user_name = :userName WHERE user_id = :userId
+	 * Composite PK: UPDATE user SET user_name = :userName WHERE user_id = :userId AND group_id = :groupId
 	 * </pre>
 	 */
 	public String getUpdateByPkSql();
 
 	/**
-	 *
-	 * Tables with a single primary key use a fixed "?" placeholder; composite keys use each column propertyName as a named parameter.
+	 * DELETE by primary key with named parameters.
 	 *
 	 * <pre>
-	 * Single PK: DELETE FROM user WHERE user_id = ?
+	 * Single PK: DELETE FROM user WHERE user_id = :userId
 	 * Composite PK: DELETE FROM user WHERE user_id = :userId AND group_id = :groupId
 	 * </pre>
 	 */
 	public String getDeleteByPkSql();
 
 	/**
-	 * Tables with a single primary key use a fixed "?" placeholder; composite keys use each column propertyName as a named parameter.
+	 * SELECT by primary key with named parameters.
 	 *
 	 * <pre>
-	 * Single PK: SELECT user_id userId,user_name userName FROM user WHERE user_id = ?
-	 * Composite PK: SELECT user_id userId,user_name userName FROM user WHERE user_id = :userId AND group_id = :groupId
+	 * Single PK: SELECT user_id userId, user_name userName FROM user WHERE user_id = :userId
+	 * Composite PK: SELECT ... FROM user WHERE user_id = :userId AND group_id = :groupId
 	 * </pre>
 	 */
 	public String getSelectByPkSql();
