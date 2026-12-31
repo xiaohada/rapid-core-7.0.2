@@ -32,7 +32,7 @@ mvn clean install
 | `cn.org.rapid_framework.xsql` | Dynamic SQL engines | Yes |
 | `cn.org.rapid_framework.jdbc` | `RapidQueries` named-SQL facade | Yes |
 | `cn.org.rapid_framework.jdbc.lob` | BLOB/CLOB/JSON bind + row normalize | Yes |
-| `cn.org.rapid_framework.jdbc.dialect` | Pagination dialects | Yes |
+| `cn.org.rapid_framework.jdbc.dialect` | Versioned pagination + quoting (`DialectResolver`) | Yes |
 | `cn.org.rapid_framework.jdbc.sqlgenerator` | Entity → CRUD SQL | Yes |
 | `cn.org.rapid_framework.jdbc.entity` | `EntitySql` / `EntityDao` | Yes |
 | `cn.org.rapid_framework.spring` | `@Import` + Boot auto-config | Yes |
@@ -41,18 +41,31 @@ mvn clean install
 
 ### Spring Boot wiring
 
-- **Boot 4**: `RapidCoreAutoConfiguration` registers `RapidXsqlBuilder` + `RapidQueries` when a `NamedParameterJdbcTemplate` bean exists (`ConditionalOnMissingBean`).
+- **Boot 4**: `RapidCoreAutoConfiguration` registers `Dialect` + `RapidXsqlBuilder` + `RapidQueries` when a `NamedParameterJdbcTemplate` bean exists.
+- **Property**: `rapid.jdbc.dialect=mysql57|mysql8|mariadb|postgresql|oracle11g|oracle12c|sqlserver2012|...` (blank → JDBC metadata).
 - **Plain Spring**: `@Import(RapidCoreConfiguration.class)`.
-- **Manual**: `RapidQueries.of(namedJdbc)`.
+- **Manual**: `RapidQueries.of(namedJdbc, dialect)`.
+
+### Dialects (same DB, different versions)
+
+| Name / auto-detect | Form |
+|---|---|
+| MySQL major &lt; 8 → `MySQL57Dialect` | `LIMIT offset,count` + backticks |
+| MySQL major ≥ 8 → `MySQL8Dialect` (default) | `LIMIT count OFFSET offset` + backticks |
+| MariaDB | classic comma-LIMIT + backticks |
+| Oracle &lt; 12 / ≥ 12 | ROWNUM vs `OFFSET/FETCH` |
+| SQL Server &lt;9 / 9–10 / ≥11 | TOP / ROW_NUMBER / OFFSET-FETCH |
+| HSQLDB &lt;2 / ≥2 | SELECT LIMIT inject vs trailing LIMIT/OFFSET |
+| DB2 &lt;11 / ≥11 | rownumber wrap vs OFFSET-FETCH |
+
+`RapidQueries` / `EntityDao` / `XSqlBuilder` / `XSqlAutoQuery` all call `Dialect.paginateNamed` or `getLimitString`. Identifier quoting uses `Dialect.quote` (also via `Dialects.setDefault` for `SqlBuildUtils`).
 
 ### RapidQueries
 
 ```java
-RapidQueries q = RapidQueries.of(namedJdbc);
+RapidQueries q = RapidQueries.of(namedJdbc); // uses Dialects.getDefault() / Spring bean
 q.queryForList(template, filters);
-q.query(template, filters, MyRow.class);
-q.count(template, filters);
-RapidQueries.PageResult page = q.page(template, filters); // consumes start/limit, cap 500
+RapidQueries.PageResult page = q.page(template, filters); // dialect pagination + count
 ```
 
 ### EntityDao / EntitySql

@@ -1,5 +1,8 @@
 package cn.org.rapid_framework.xsql;
 
+import cn.org.rapid_framework.jdbc.dialect.Dialect;
+import cn.org.rapid_framework.jdbc.dialect.Dialects;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -24,7 +27,13 @@ public final class XSqlAutoQuery {
 	/** Builds paginated data and COUNT SQL from entity metadata and filters. */
 	public static Result page(Class<?> entityClass, String alias, String selectSql, String fromSql,
 			String defaultOrderBy, Map<String, Object> filters) {
+		return page(entityClass, alias, selectSql, fromSql, defaultOrderBy, filters, Dialects.getDefault());
+	}
+
+	public static Result page(Class<?> entityClass, String alias, String selectSql, String fromSql,
+			String defaultOrderBy, Map<String, Object> filters, Dialect dialect) {
 		requireEntity(entityClass);
+		Dialect d = dialect == null ? Dialects.getDefault() : dialect;
 		Map<String, Object> f = filters == null ? new LinkedHashMap<>() : new LinkedHashMap<>(filters);
 		int start = intVal(pull(f, "start"), 0);
 		int limit = intVal(pull(f, "limit"), DEFAULT_LIMIT);
@@ -66,8 +75,8 @@ public final class XSqlAutoQuery {
 		}
 
 		List<Object> args = new ArrayList<>(cond.args());
-		String sql = "SELECT " + select + " FROM " + baseFrom + where + " ORDER BY " + orderBy + " LIMIT " + start
-				+ ", " + limit;
+		String baseSql = "SELECT " + select + " FROM " + baseFrom + where + " ORDER BY " + orderBy;
+		String sql = d.getLimitString(baseSql, start, limit);
 		String countSql = "SELECT COUNT(*) FROM " + baseFrom + where;
 		return new Result(sql, countSql, List.copyOf(args), List.copyOf(args), start, limit);
 	}

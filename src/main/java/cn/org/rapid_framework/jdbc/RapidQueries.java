@@ -1,5 +1,7 @@
 package cn.org.rapid_framework.jdbc;
 
+import cn.org.rapid_framework.jdbc.dialect.Dialect;
+import cn.org.rapid_framework.jdbc.dialect.Dialects;
 import cn.org.rapid_framework.xsql.RapidXsqlBuilder;
 import cn.org.rapid_framework.xsql.RapidXsqlBuilder.FilterResult;
 import cn.org.rapid_framework.xsql.XsqlException;
@@ -14,14 +16,7 @@ import java.util.Objects;
 
 /**
  * Convenience wrapper around {@link NamedParameterJdbcTemplate} + {@link RapidXsqlBuilder}.
- * Typical host wiring:
- * <pre>{@code
- * @Bean
- * RapidQueries rapidQueries(NamedParameterJdbcTemplate namedJdbc) {
- *     return RapidQueries.of(namedJdbc);
- * }
- * }</pre>
- * Or {@code @Import(cn.org.rapid_framework.spring.RapidCoreConfiguration.class)}.
+ * Pagination uses the configured {@link Dialect} (MySQL 5.7/8, PostgreSQL, Oracle, SQL Server, …).
  */
 public final class RapidQueries {
 
@@ -30,18 +25,28 @@ public final class RapidQueries {
 
 	private final NamedParameterJdbcTemplate jdbc;
 	private final RapidXsqlBuilder builder;
+	private final Dialect dialect;
 
-	private RapidQueries(NamedParameterJdbcTemplate jdbc, RapidXsqlBuilder builder) {
+	private RapidQueries(NamedParameterJdbcTemplate jdbc, RapidXsqlBuilder builder, Dialect dialect) {
 		this.jdbc = Objects.requireNonNull(jdbc, "NamedParameterJdbcTemplate required");
 		this.builder = builder == null ? new RapidXsqlBuilder() : builder;
+		this.dialect = dialect == null ? Dialects.getDefault() : dialect;
 	}
 
 	public static RapidQueries of(NamedParameterJdbcTemplate jdbc) {
-		return new RapidQueries(jdbc, new RapidXsqlBuilder());
+		return new RapidQueries(jdbc, new RapidXsqlBuilder(), Dialects.getDefault());
 	}
 
 	public static RapidQueries of(NamedParameterJdbcTemplate jdbc, RapidXsqlBuilder builder) {
-		return new RapidQueries(jdbc, builder);
+		return new RapidQueries(jdbc, builder, Dialects.getDefault());
+	}
+
+	public static RapidQueries of(NamedParameterJdbcTemplate jdbc, Dialect dialect) {
+		return new RapidQueries(jdbc, new RapidXsqlBuilder(), dialect);
+	}
+
+	public static RapidQueries of(NamedParameterJdbcTemplate jdbc, RapidXsqlBuilder builder, Dialect dialect) {
+		return new RapidQueries(jdbc, builder, dialect);
 	}
 
 	public NamedParameterJdbcTemplate jdbc() {
@@ -50,6 +55,10 @@ public final class RapidQueries {
 
 	public RapidXsqlBuilder builder() {
 		return builder;
+	}
+
+	public Dialect dialect() {
+		return dialect;
 	}
 
 	/** Builds SQL + binds without executing. */
@@ -84,7 +93,7 @@ public final class RapidQueries {
 	}
 
 	/**
-	 * Runs data query with {@code LIMIT start,limit} plus a matching COUNT.
+	 * Runs data query with dialect pagination plus a matching COUNT.
 	 * {@code start}/{@code limit} keys inside filters are consumed as paging controls when present.
 	 */
 	public PageResult page(String template, Map<String, ?> filters) {
@@ -117,11 +126,10 @@ public final class RapidQueries {
 			limit = MAX_LIMIT;
 		}
 		FilterResult data = builder.generate(template, filters);
+		Dialect.LimitSql lim = dialect.paginateNamed(data.xsql(), start, limit);
 		Map<String, Object> params = new LinkedHashMap<>(data.acceptedFilters());
-		params.put("__start", start);
-		params.put("__limit", limit);
-		String sql = data.xsql() + " LIMIT :__start, :__limit";
-		List<Map<String, Object>> rows = jdbc.queryForList(sql, new MapSqlParameterSource(params));
+		params.putAll(lim.binds());
+		List<Map<String, Object>> rows = jdbc.queryForList(lim.sql(), new MapSqlParameterSource(params));
 		int total = count(template, filters);
 		return new PageResult(rows, total, start, limit);
 	}

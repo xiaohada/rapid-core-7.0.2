@@ -1,5 +1,7 @@
 package cn.org.rapid_framework.jdbc.entity;
 
+import cn.org.rapid_framework.jdbc.dialect.Dialect;
+import cn.org.rapid_framework.jdbc.dialect.Dialects;
 import cn.org.rapid_framework.jdbc.sqlgenerator.SpringNamedSqlGenerator;
 import cn.org.rapid_framework.jdbc.sqlgenerator.metadata.Column;
 import cn.org.rapid_framework.jdbc.sqlgenerator.metadata.MetadataCreateUtils;
@@ -21,20 +23,22 @@ import java.util.regex.Pattern;
 
 /**
  * Entity-first CRUD and query SQL facade for {@code NamedParameterJdbcTemplate}.
- * Table/column identifiers from JPA metadata are validated; aliases must be safe SQL identifiers.
+ * Table/column identifiers from JPA metadata are validated; quoting/pagination follow {@link Dialect}.
  */
 public final class EntitySql {
 
 	private static final Pattern SAFE_ALIAS = Pattern.compile("^[A-Za-z_][A-Za-z0-9_]*$");
-	private static final ConcurrentHashMap<Class<?>, EntitySql> CACHE = new ConcurrentHashMap<>();
+	private static final ConcurrentHashMap<String, EntitySql> CACHE = new ConcurrentHashMap<>();
 
 	private final Class<?> entityClass;
 	private final Table table;
 	private final SpringNamedSqlGenerator generator;
 	private final String softDeleteColumn;
+	private final Dialect dialect;
 
-	private EntitySql(Class<?> entityClass) {
+	private EntitySql(Class<?> entityClass, Dialect dialect) {
 		this.entityClass = entityClass;
+		this.dialect = dialect == null ? Dialects.getDefault() : dialect;
 		this.table = MetadataCreateUtils.createTable(entityClass);
 		validateIdentifiers(table);
 		this.generator = new SpringNamedSqlGenerator(table);
@@ -56,10 +60,16 @@ public final class EntitySql {
 	}
 
 	public static EntitySql of(Class<?> entityClass) {
+		return of(entityClass, Dialects.getDefault());
+	}
+
+	public static EntitySql of(Class<?> entityClass, Dialect dialect) {
 		if (entityClass == null) {
 			throw new IllegalArgumentException("entityClass required");
 		}
-		return CACHE.computeIfAbsent(entityClass, EntitySql::new);
+		Dialect d = dialect == null ? Dialects.getDefault() : dialect;
+		String key = entityClass.getName() + "@" + d.getClass().getName();
+		return CACHE.computeIfAbsent(key, k -> new EntitySql(entityClass, d));
 	}
 
 	public static void clearCache() {
@@ -70,6 +80,10 @@ public final class EntitySql {
 
 	public Class<?> entityClass() {
 		return entityClass;
+	}
+
+	public Dialect dialect() {
+		return dialect;
 	}
 
 	public Table table() {
@@ -201,7 +215,7 @@ public final class EntitySql {
 				continue;
 			}
 			String prop = c.getPropertyName();
-			String q = a + ".`" + c.getSqlName() + "`";
+			String q = a + "." + dialect.quote(c.getSqlName());
 			sb.append("/~ AND ").append(q).append(" = {S_").append(prop).append("} ~/\n");
 			if (isLikeFriendly(c)) {
 				sb.append("/~ AND ").append(q).append(" LIKE {LK_").append(prop).append("} ~/\n");
@@ -246,12 +260,12 @@ public final class EntitySql {
 		Map<String, Object> f = filters == null ? new LinkedHashMap<>() : new LinkedHashMap<>(filters);
 		String from = tableName() + " " + a;
 		if (softDeleteColumn != null) {
-			from += " WHERE 1=1 AND " + a + ".`" + softDeleteColumn + "` = '0'";
+			from += " WHERE 1=1 AND " + a + "." + dialect.quote(softDeleteColumn) + " = '0'";
 		}
 		String select = columns(a);
 		String defaultOrder = table.getPrimaryKeyColumns().isEmpty() ? a + ".id DESC"
 				: a + "." + table.getPrimaryKeyColumns().get(0).getSqlName() + " DESC";
-		return XSqlAutoQuery.page(entityClass, a, select, from, defaultOrder, f);
+		return XSqlAutoQuery.page(entityClass, a, select, from, defaultOrder, f, dialect);
 	}
 
 	/** Converts an entity bean to a named parameter map. */
@@ -313,7 +327,7 @@ public final class EntitySql {
 		if (softDeleteColumn == null) {
 			return "";
 		}
-		return "AND " + alias + ".`" + softDeleteColumn + "` = '0'\n";
+		return "AND " + alias + "." + dialect.quote(softDeleteColumn) + " = '0'\n";
 	}
 
 	private static String detectSoftDelete(Table table) {

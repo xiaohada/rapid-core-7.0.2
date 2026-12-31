@@ -1,5 +1,7 @@
 package cn.org.rapid_framework.xsql;
 
+import cn.org.rapid_framework.jdbc.dialect.Dialect;
+import cn.org.rapid_framework.jdbc.dialect.Dialects;
 import cn.org.rapid_framework.jdbc.lob.LobBinder;
 
 import java.util.ArrayList;
@@ -51,16 +53,25 @@ public final class XSqlBuilder {
 
     /** Builds data and COUNT SQL. */
     public static Result page(XSqlTemplate tpl, Map<String, Object> filters) {
-        return build(tpl, filters, true);
+        return build(tpl, filters, true, Dialects.getDefault());
+    }
+
+    public static Result page(XSqlTemplate tpl, Map<String, Object> filters, Dialect dialect) {
+        return build(tpl, filters, true, dialect);
     }
 
     /** Builds data SQL only. */
     public static Result list(XSqlTemplate tpl, Map<String, Object> filters) {
-        return build(tpl, filters, false);
+        return build(tpl, filters, false, Dialects.getDefault());
+    }
+
+    public static Result list(XSqlTemplate tpl, Map<String, Object> filters, Dialect dialect) {
+        return build(tpl, filters, false, dialect);
     }
 
     /** Assembles data and COUNT SQL from a template and filters. */
-    private static Result build(XSqlTemplate tpl, Map<String, Object> raw, boolean withCount) {
+    private static Result build(XSqlTemplate tpl, Map<String, Object> raw, boolean withCount, Dialect dialect) {
+        Dialect d = dialect == null ? Dialects.getDefault() : dialect;
         Map<String, Object> f = raw == null ? new LinkedHashMap<>() : new LinkedHashMap<>(raw);
 
         int start = intVal(pull(f, "start"), 0);
@@ -103,7 +114,7 @@ public final class XSqlBuilder {
         String sql = "SELECT " + selectColumns + "\nFROM " + fromExpanded;
         String orderBy = safeOrderBy(tpl, orderName, order);
         if (!orderBy.isEmpty()) sql = sql + " ORDER BY " + orderBy;
-        sql = sql + " LIMIT " + start + ", " + limit;
+        sql = d.getLimitString(sql, start, limit);
 
         String countSql = null;
         List<Object> countArgs = List.of();

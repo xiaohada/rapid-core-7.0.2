@@ -1,6 +1,8 @@
 package cn.org.rapid_framework.jdbc.entity;
 
 import cn.org.rapid_framework.jdbc.RapidQueries;
+import cn.org.rapid_framework.jdbc.dialect.Dialect;
+import cn.org.rapid_framework.jdbc.dialect.Dialects;
 import cn.org.rapid_framework.jdbc.sqlgenerator.metadata.Column;
 import cn.org.rapid_framework.xsql.RapidXsqlBuilder;
 import cn.org.rapid_framework.xsql.XsqlException;
@@ -16,12 +18,7 @@ import java.util.Optional;
 
 /**
  * Thin entity DAO over {@link EntitySql} + {@link NamedParameterJdbcTemplate}.
- * <pre>{@code
- * EntityDao<User> users = EntityDao.of(namedJdbc, User.class);
- * users.insertSelective(user);
- * Optional<User> u = users.findById(1L);
- * EntityDao.Page<User> page = users.page(Map.of("LK_name", "ann", "limit", 20));
- * }</pre>
+ * Pagination and identifier quoting follow the configured {@link Dialect}.
  */
 public final class EntityDao<T> {
 
@@ -29,22 +26,32 @@ public final class EntityDao<T> {
 	private final EntitySql sql;
 	private final Class<T> entityClass;
 	private final RapidQueries queries;
+	private final Dialect dialect;
 	private final BeanPropertyRowMapper<T> rowMapper;
 
-	private EntityDao(NamedParameterJdbcTemplate jdbc, Class<T> entityClass) {
+	private EntityDao(NamedParameterJdbcTemplate jdbc, Class<T> entityClass, Dialect dialect) {
 		this.jdbc = Objects.requireNonNull(jdbc, "NamedParameterJdbcTemplate required");
 		this.entityClass = Objects.requireNonNull(entityClass, "entityClass required");
-		this.sql = EntitySql.of(entityClass);
-		this.queries = RapidQueries.of(jdbc);
+		this.dialect = dialect == null ? Dialects.getDefault() : dialect;
+		this.sql = EntitySql.of(entityClass, this.dialect);
+		this.queries = RapidQueries.of(jdbc, this.dialect);
 		this.rowMapper = BeanPropertyRowMapper.newInstance(entityClass);
 	}
 
 	public static <T> EntityDao<T> of(NamedParameterJdbcTemplate jdbc, Class<T> entityClass) {
-		return new EntityDao<>(jdbc, entityClass);
+		return new EntityDao<>(jdbc, entityClass, Dialects.getDefault());
+	}
+
+	public static <T> EntityDao<T> of(NamedParameterJdbcTemplate jdbc, Class<T> entityClass, Dialect dialect) {
+		return new EntityDao<>(jdbc, entityClass, dialect);
 	}
 
 	public EntitySql sql() {
 		return sql;
+	}
+
+	public Dialect dialect() {
+		return dialect;
 	}
 
 	public Class<T> entityClass() {
@@ -92,8 +99,7 @@ public final class EntityDao<T> {
 	}
 
 	/**
-	 * Typed page + total count. Consumes {@code start}/{@code limit} from filters when present
-	 * (defaults 0 / {@link RapidQueries#DEFAULT_LIMIT}, cap {@link RapidQueries#MAX_LIMIT}).
+	 * Typed page + total count. Consumes {@code start}/{@code limit} from filters when present.
 	 */
 	public Page<T> page(Map<String, ?> filters) {
 		Map<String, Object> f = filters == null ? new LinkedHashMap<>() : new LinkedHashMap<>(filters);
@@ -110,11 +116,10 @@ public final class EntityDao<T> {
 		}
 
 		RapidXsqlBuilder.FilterResult fr = sql.namedQuery(f);
+		Dialect.LimitSql lim = dialect.paginateNamed(fr.xsql(), start, limit);
 		Map<String, Object> bind = new LinkedHashMap<>(fr.acceptedFilters());
-		bind.put("__start", start);
-		bind.put("__limit", limit);
-		List<T> rows = jdbc.query(fr.xsql() + " LIMIT :__start, :__limit",
-				new MapSqlParameterSource(bind), rowMapper);
+		bind.putAll(lim.binds());
+		List<T> rows = jdbc.query(lim.sql(), new MapSqlParameterSource(bind), rowMapper);
 		int total = queries.count(sql.namedQueryTemplate("t"), f);
 		return new Page<>(rows, total, start, limit);
 	}

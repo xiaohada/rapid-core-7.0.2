@@ -1,13 +1,14 @@
 package cn.org.rapid_framework.jdbc.dialect;
 
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+
 /**
- *
- * @author badqiu
- *
+ * SQL Server 2005/2008: ROW_NUMBER() window wrapper with offset support.
+ * Prefer {@link SQLServer2012Dialect} when available.
  */
-// Hibernate BUG: http://opensource.atlassian.com/projects/hibernate/browse/HHH-2655
-// TODO improve and test SQLServer2005Dialect
-public class SQLServer2005Dialect extends Dialect{
+public class SQLServer2005Dialect extends Dialect {
 
 	@Override
 	public boolean supportsLimit() {
@@ -19,70 +20,106 @@ public class SQLServer2005Dialect extends Dialect{
 		return true;
 	}
 
-	/**
-	 * Add a LIMIT clause to the given SQL SELECT
-	 *
-	 * The LIMIT SQL will look like:
-	 *
-	 * WITH query AS
-	 *      (SELECT TOP 100 percent ROW_NUMBER() OVER (ORDER BY CURRENT_TIMESTAMP) as __row_number__, * from table_name)
-	 * SELECT *
-	 * FROM query
-	 * WHERE __row_number__ BETWEEN :offset and :lastRows
-	 * ORDER BY __row_number__
-	 * 
-	 * @param querySqlString The SQL statement to base the limit query off of.
-	 * @param offset         Offset of the first row to be returned by the query (zero-based)
-	 * @param last           Maximum number of rows to be returned by the query
-	 * @return A new SQL statement with the LIMIT clause applied.
-	 */
 	@Override
-	public String getLimitString(String querySqlString, int offset,String offsetPlaceholder, int limit, String limitPlaceholder) {
-		StringBuffer pagingBuilder = new StringBuffer();
-		String orderby = getOrderByPart(querySqlString);
-		String distinctStr = "";
+	public char openQuote() {
+		return '[';
+	}
 
-		String loweredString = querySqlString.toLowerCase();
-		String sqlPartString = querySqlString;
+	@Override
+	public char closeQuote() {
+		return ']';
+	}
+
+	@Override
+	public String family() {
+		return "sqlserver";
+	}
+
+	@Override
+	public String displayName() {
+		return "SQL Server 2005/2008 (ROW_NUMBER)";
+	}
+
+	@Override
+	public String getLimitString(String querySqlString, int offset, String offsetPlaceholder, int limit, String limitPlaceholder) {
+		requireLimit(offset);
+		int rowStart = offset + 1;
+		int rowEnd = offset + limit;
+		String startPh = offsetPlaceholder;
+		String endPh;
+		// When placeholders look like :name, still fall back to computed literals for BETWEEN
+		// because SQL Server cannot express offset+limit as a single named bind expression reliably.
+		if (startPh != null && startPh.startsWith(":")) {
+			return buildWithLiterals(querySqlString, rowStart, rowEnd);
+		}
+		endPh = String.valueOf(rowEnd);
+		startPh = String.valueOf(rowStart);
+		return buildWithLiterals(querySqlString, Integer.parseInt(startPh), Integer.parseInt(endPh));
+	}
+
+	@Override
+	public LimitSql paginateNamed(String sql, int offset, int limit) {
+		requireLimit(offset);
+		int rowStart = offset + 1;
+		int rowEnd = offset + limit;
+		Map<String, Object> binds = new LinkedHashMap<>();
+		binds.put(OFFSET_KEY, offset);
+		binds.put(LIMIT_KEY, limit);
+		binds.put(ROW_START_KEY, rowStart);
+		binds.put(ROW_END_KEY, rowEnd);
+
+		String orderby = getOrderByPart(sql);
+		String distinctStr = "";
+		String loweredString = sql.toLowerCase(Locale.ROOT);
+		String sqlPartString = sql;
 		if (loweredString.trim().startsWith("select")) {
 			int index = 6;
-			if (loweredString.startsWith("select distinct")) {
+			if (loweredString.trim().startsWith("select distinct")) {
 				distinctStr = "DISTINCT ";
 				index = 15;
 			}
-			sqlPartString = sqlPartString.substring(index);
+			sqlPartString = sqlPartString.trim().substring(index);
 		}
-		pagingBuilder.append(sqlPartString);
-
-		// if no ORDER BY is specified use fake ORDER BY field to avoid errors
-		if (orderby == null || orderby.length() == 0) {
+		if (orderby == null || orderby.isEmpty()) {
 			orderby = "ORDER BY CURRENT_TIMESTAMP";
 		}
+		String result = "WITH query AS (SELECT " + distinctStr + "TOP 100 PERCENT "
+				+ " ROW_NUMBER() OVER (" + orderby + ") as __row_number__, "
+				+ sqlPartString
+				+ ") SELECT * FROM query WHERE __row_number__ BETWEEN :" + ROW_START_KEY
+				+ " AND :" + ROW_END_KEY + " ORDER BY __row_number__";
+		return new LimitSql(result, binds);
+	}
 
-		StringBuffer result = new StringBuffer();
-		result.append("WITH query AS (SELECT ")
-				.append(distinctStr)
-				.append("TOP 100 PERCENT ")
-				.append(" ROW_NUMBER() OVER (")
-				.append(orderby)
-				.append(") as __row_number__, ")
-				.append(pagingBuilder)
-				.append(") SELECT * FROM query WHERE __row_number__ BETWEEN ")
-				.append(offset).append(" AND ").append(offset+limit)
-				.append(" ORDER BY __row_number__");
-
-		return result.toString();
+	private static String buildWithLiterals(String querySqlString, int rowStart, int rowEnd) {
+		String orderby = getOrderByPart(querySqlString);
+		String distinctStr = "";
+		String loweredString = querySqlString.toLowerCase(Locale.ROOT);
+		String sqlPartString = querySqlString;
+		if (loweredString.trim().startsWith("select")) {
+			int index = 6;
+			if (loweredString.trim().startsWith("select distinct")) {
+				distinctStr = "DISTINCT ";
+				index = 15;
+			}
+			sqlPartString = sqlPartString.trim().substring(index);
+		}
+		if (orderby == null || orderby.isEmpty()) {
+			orderby = "ORDER BY CURRENT_TIMESTAMP";
+		}
+		return "WITH query AS (SELECT " + distinctStr + "TOP 100 PERCENT "
+				+ " ROW_NUMBER() OVER (" + orderby + ") as __row_number__, "
+				+ sqlPartString
+				+ ") SELECT * FROM query WHERE __row_number__ BETWEEN "
+				+ rowStart + " AND " + rowEnd + " ORDER BY __row_number__";
 	}
 
 	static String getOrderByPart(String sql) {
-		String loweredString = sql.toLowerCase();
-		int orderByIndex = loweredString.indexOf("order by");
+		String loweredString = sql.toLowerCase(Locale.ROOT);
+		int orderByIndex = loweredString.lastIndexOf("order by");
 		if (orderByIndex != -1) {
-			// if we find a new "order by" then we need to ignore
-			// the previous one since it was probably used for a subquery
 			return sql.substring(orderByIndex);
-		} else {
-			return "";
 		}
+		return "";
 	}
 }
